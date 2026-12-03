@@ -5,7 +5,12 @@ dotenv.config();
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(5000),
-  MONGO_URI: z.string({ error: "MONGO_URI is required" }).min(1, "MONGO_URI is required"),
+  MONGO_URI: z
+    .string({
+      error:
+        "MONGO_URI is required. Copy Server/.env.example to Server/.env and set the URI.",
+    })
+    .min(1, "MONGO_URI is required. Set it in Server/.env."),
   CLIENT_URL: z.string().url(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
