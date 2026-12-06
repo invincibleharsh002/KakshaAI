@@ -4,6 +4,7 @@ import mongoSanitize from "express-mongo-sanitize";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import morgan from "morgan";
+import curriculumRoutes from "./routes/curriculum.routes.js";
 import healthRoutes from "./routes/health.routes.js";
 import { env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
@@ -26,6 +27,7 @@ app.use(
   }),
 );
 app.use("/api", healthRoutes);
+app.use("/api/curriculum", curriculumRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

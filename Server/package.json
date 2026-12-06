@@ -8,7 +8,9 @@
   },
   "scripts": {
     "dev": "nodemon src/index.js",
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "seed:ncert": "node scripts/ingestNcert.js",
+    "test": "node --test tests/unit/*.test.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
@@ -19,6 +21,7 @@
     "helmet": "^8.0.0",
     "mongoose": "^8.9.5",
     "morgan": "^1.10.0",
+    "pdf-parse": "^2.4.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {

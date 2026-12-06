@@ -1,0 +1,89 @@
+import {
+  Activity,
+  BarChart3,
+  BookOpen,
+  CalendarRange,
+  ClipboardCheck,
+  LayoutDashboard,
+  Sparkles,
+} from 'lucide-react'
+
+export const NAV_SECTIONS = [
+  {
+    label: 'WORKSPACE',
+    items: [
+      {
+        to: '/',
+        label: 'Overview',
+        title: 'Overview',
+        description: 'Chapter pipeline and studio readiness',
+        icon: LayoutDashboard,
+        end: true,
+      },
+      {
+        to: '/system',
+        label: 'System status',
+        title: 'System status',
+        description: 'API, database, and service health',
+        icon: Activity,
+      },
+    ],
+  },
+  {
+    label: 'TEACH & PLAN',
+    items: [
+      {
+        to: '/curriculum',
+        label: 'Curriculum',
+        title: 'Curriculum & NCERT KB',
+        description: 'Topics, outcomes, and indexed chunks',
+        icon: BookOpen,
+      },
+      {
+        to: '/planner',
+        label: 'Teaching planner',
+        title: 'Period-wise teaching planner',
+        description: 'Structured chapter schedule drafts',
+        icon: CalendarRange,
+      },
+    ],
+  },
+  {
+    label: 'ASSESS & DIAGNOSE',
+    items: [
+      {
+        to: '/assessments',
+        label: 'Assessments',
+        title: 'Competency assessment studio',
+        description: 'Generate, validate, and approve items',
+        icon: ClipboardCheck,
+      },
+      {
+        to: '/diagnostics',
+        label: 'Diagnostics',
+        title: 'Post-test diagnostics',
+        description: 'CSV upload, item stats, and mastery',
+        icon: BarChart3,
+      },
+      {
+        to: '/remediation',
+        label: 'Remediation',
+        title: 'Targeted remediation',
+        description: 'Ranked weak-topic follow-up plans',
+        icon: Sparkles,
+      },
+    ],
+  },
+]
+
+export function findRouteMeta(pathname) {
+  for (const section of NAV_SECTIONS) {
+    const match = section.items.find((item) =>
+      item.end ? pathname === item.to : pathname.startsWith(item.to),
+    )
+    if (match) {
+      return { section: section.label, ...match }
+    }
+  }
+  return { section: 'WORKSPACE', ...NAV_SECTIONS[0].items[0] }
+}

@@ -41,28 +41,24 @@ A MERN stack system aligned with NEP 2020 and NCF-SE 2023. KakshaAI helps teache
 
 ```text
 KakshaAI/
-├── App/
+├── client/
 │   ├── public/
 │   └── src/
 │       ├── assets/
 │       ├── components/
-│       │   ├── common/
-│       │   ├── layout/
-│       │   └── charts/
+│       │   └── common/
 │       ├── features/
-│       │   ├── auth/
 │       │   ├── curriculum/
 │       │   ├── planner/
 │       │   ├── assessments/
-│       │   ├── responses/
-│       │   ├── reports/
+│       │   ├── diagnostics/
 │       │   └── remediation/
 │       ├── hooks/
+│       ├── layouts/
 │       ├── pages/
 │       ├── services/
 │       ├── store/
-│       ├── types/
-│       └── utils/
+│       └── styles/
 ├── Server/
 │   ├── scripts/
 │   └── src/

@@ -4,9 +4,15 @@ import { env } from "./config/env.js";
 
 try {
   await connectDB();
-  app.listen(env.PORT, () => {
-    console.info(`KakshaAI server listening on http://localhost:${env.PORT}`);
-  });
-} catch {
-  process.exit(1);
+} catch (error) {
+  if (env.NODE_ENV === "production") {
+    process.exit(1);
+  }
+  console.warn(
+    `Starting KakshaAI server in degraded mode (MongoDB unavailable): ${error.message}`,
+  );
 }
+
+app.listen(env.PORT, () => {
+  console.info(`KakshaAI server listening on http://localhost:${env.PORT}`);
+});

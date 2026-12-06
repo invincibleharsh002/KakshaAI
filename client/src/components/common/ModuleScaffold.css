@@ -1,0 +1,89 @@
+.module-scaffold {
+  display: grid;
+  gap: 22px;
+}
+
+.module-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.module-header h1 {
+  margin: 0;
+  color: var(--ink-primary);
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 3vw, 2.25rem);
+  font-weight: 500;
+}
+
+.module-header p {
+  margin: 6px 0 0;
+  color: var(--ink-secondary);
+  font-size: 0.9rem;
+  max-width: 660px;
+}
+
+.module-scope-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.module-scope-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+}
+
+.module-scope-text strong {
+  color: var(--ink-primary);
+}
+
+.module-capabilities {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.capability-card {
+  padding: 18px;
+}
+
+.capability-card h3 {
+  margin: 0 0 6px;
+  color: var(--ink-primary);
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.capability-card p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.module-step-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+@media (max-width: 680px) {
+  .module-header {
+    flex-direction: column;
+  }
+}

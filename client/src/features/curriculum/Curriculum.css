@@ -1,0 +1,361 @@
+.curriculum-page {
+  display: grid;
+  gap: 22px;
+}
+
+.curriculum-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.curriculum-header h1 {
+  margin: 0;
+  color: var(--ink-primary);
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3vw, 2.3rem);
+  font-weight: 500;
+}
+
+.curriculum-header p {
+  margin: 6px 0 0;
+  color: var(--ink-secondary);
+  font-size: 0.9rem;
+  max-width: 640px;
+}
+
+.curriculum-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Scope & Weightage Strip */
+.curriculum-controls-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 16px;
+}
+
+.scope-inline-card,
+.weightage-card {
+  padding: 18px 20px;
+}
+
+.scope-inline-fields {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.field-group {
+  display: grid;
+  gap: 5px;
+}
+
+.field-group label {
+  color: var(--ink-secondary);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.field-control {
+  min-height: 38px;
+  width: 100%;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--ink-body);
+  font-size: 0.84rem;
+}
+
+.field-textarea {
+  min-height: 86px;
+  padding: 10px 11px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.weightage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.weightage-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.weightage-bar-track {
+  margin: 12px 0 8px;
+  height: 10px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.weightage-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent-sage);
+  transition: width 220ms ease, background 220ms ease;
+}
+
+.weightage-bar-fill.is-balanced {
+  background: #357548;
+}
+
+.weightage-bar-fill.is-over {
+  background: #b85343;
+}
+
+.weightage-caption {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+}
+
+/* Main Workspace Two-Panel Layout */
+.curriculum-main-grid {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.section-card-title {
+  margin: 0;
+  color: var(--ink-primary);
+  font-family: var(--font-display);
+  font-size: 1.28rem;
+  font-weight: 500;
+}
+
+.section-card-subtitle {
+  margin: 3px 0 0;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+}
+
+/* Topic Matrix List */
+.topic-list {
+  display: grid;
+  gap: 12px;
+}
+
+.topic-row {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.topic-row:hover {
+  border-color: var(--border-strong);
+  background: #ffffff;
+}
+
+.topic-row-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.topic-row-title {
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.topic-row-outcome {
+  margin: 4px 0 0;
+  color: var(--ink-secondary);
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.topic-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.topic-meta-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.topic-weight-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--ink-primary);
+}
+
+.topic-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Corpus File List */
+.corpus-list {
+  display: grid;
+  gap: 10px;
+}
+
+.corpus-item {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+
+.corpus-item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.corpus-item-title {
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.corpus-item-meta {
+  margin: 3px 0 0;
+  color: var(--ink-muted);
+  font-size: 0.76rem;
+}
+
+.corpus-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Modal Form inside Dialog */
+.topic-modal-form {
+  display: grid;
+  gap: 14px;
+}
+
+.topic-modal-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 12px;
+}
+
+.topic-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+/* Chunk Search & Preview Drawer */
+.chunk-drawer {
+  width: min(100%, 560px);
+}
+
+.chunk-search-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.chunk-search-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.chunk-cards {
+  display: grid;
+  gap: 12px;
+}
+
+.chunk-card {
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+
+.chunk-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.chunk-heading {
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.chunk-content {
+  margin: 0;
+  color: var(--ink-body);
+  font-size: 0.82rem;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.chunk-highlight {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: #e5f3c8;
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+@media (max-width: 1040px) {
+  .curriculum-controls-grid,
+  .curriculum-main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .scope-inline-fields,
+  .topic-modal-row,
+  .chunk-search-form {
+    grid-template-columns: 1fr;
+    flex-direction: column;
+  }
+}

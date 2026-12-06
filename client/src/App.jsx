@@ -1,14 +1,32 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import AssessmentsPage from './features/assessments/AssessmentsPage.jsx'
+import CurriculumPage from './features/curriculum/CurriculumPage.jsx'
+import DiagnosticsPage from './features/diagnostics/DiagnosticsPage.jsx'
+import PlannerPage from './features/planner/PlannerPage.jsx'
+import RemediationPage from './features/remediation/RemediationPage.jsx'
+import AppShell from './layouts/AppShell.jsx'
 import Home from './pages/Home.jsx'
+import SystemStatusPage from './pages/SystemStatusPage.jsx'
+import { WorkspaceProvider } from './store/WorkspaceContext.jsx'
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
+    <WorkspaceProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/system" element={<SystemStatusPage />} />
+            <Route path="/curriculum" element={<CurriculumPage />} />
+            <Route path="/planner" element={<PlannerPage />} />
+            <Route path="/assessments" element={<AssessmentsPage />} />
+            <Route path="/diagnostics" element={<DiagnosticsPage />} />
+            <Route path="/remediation" element={<RemediationPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </WorkspaceProvider>
   )
 }
 
