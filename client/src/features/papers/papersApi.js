@@ -1,5 +1,10 @@
 import { apiClient } from '../../services/api.js'
 
+export async function fetchServerBoardLibrary(params = {}) {
+  const response = await apiClient.get('/papers/library', { params })
+  return response.data
+}
+
 export async function fetchPyqPapers(params = {}) {
   const response = await apiClient.get('/papers/pyq', { params })
   return response.data
@@ -11,12 +16,20 @@ export async function uploadPyqPaper(file, metadata) {
   Object.entries(metadata).forEach(([key, value]) => form.append(key, value))
   const response = await apiClient.post('/papers/pyq/upload', form, {
     headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 45000,
   })
   return response.data
 }
 
+export async function fetchSamplePapers(params = {}) {
+  const response = await apiClient.get('/sample-papers', { params })
+  return response.data
+}
+
 export async function generateSamplePaper(payload) {
-  const response = await apiClient.post('/sample-papers/generate', payload)
+  const response = await apiClient.post('/sample-papers/generate', payload, {
+    timeout: 45000,
+  })
   return response.data
 }
 

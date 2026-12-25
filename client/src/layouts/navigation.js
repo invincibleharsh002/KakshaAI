@@ -5,6 +5,7 @@ import {
   CalendarRange,
   ClipboardCheck,
   FilePenLine,
+  FileSpreadsheet,
   LayoutDashboard,
   Sparkles,
 } from 'lucide-react'
@@ -60,10 +61,17 @@ export const NAV_SECTIONS = [
         icon: ClipboardCheck,
       },
       {
+        to: '/preboard-paper',
+        label: 'Preboard Paper',
+        title: 'CBSE Class X Preboard Paper',
+        description: 'Blueprint generator, coverage report & KaTeX math view',
+        icon: FileSpreadsheet,
+      },
+      {
         to: '/board-sample-papers',
-        label: 'Board Sample Papers',
-        title: 'CBSE Board Sample Paper Generator',
-        description: 'Blueprint, PYQ-grounded drafting, and teacher approval',
+        label: 'Pre-Board Papers',
+        title: 'Pre-Board Sample Paper Studio',
+        description: 'Create pre-board papers grounded in previous-year board papers',
         icon: FilePenLine,
       },
       {

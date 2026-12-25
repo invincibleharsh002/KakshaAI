@@ -3,6 +3,7 @@ import {
   BookOpen,
   CheckCircle2,
   Database,
+  FilePenLine,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react'
@@ -54,6 +55,15 @@ const PIPELINE_STAGES = [
   },
   {
     step: 4,
+    title: 'Pre-Board Sample Papers',
+    description:
+      'Generate full 80-mark CBSE pre-board sample papers grounded in previous-year board papers on the server.',
+    to: '/board-sample-papers',
+    cta: 'Create pre-board paper',
+    getBadge: () => ({ tone: 'sage', label: 'PYQ Archive Ready' }),
+  },
+  {
+    step: 5,
     title: 'Response Diagnostics',
     description:
       'Upload test response CSVs to inspect item difficulty, discrimination, and distractors.',
@@ -62,7 +72,7 @@ const PIPELINE_STAGES = [
     getBadge: () => ({ tone: 'info', label: 'Module 5' }),
   },
   {
-    step: 5,
+    step: 6,
     title: 'Remedial Plan',
     description:
       'Generate ranked follow-up lecture plans targeting high-error, high-weightage concepts.',
@@ -99,18 +109,26 @@ function Home() {
           <div className="welcome-actions">
             <Button
               as={Link}
+              to="/board-sample-papers"
+              icon={<FilePenLine size={16} aria-hidden="true" />}
+            >
+              Create Pre-Board Paper
+            </Button>
+            <Button
+              as={Link}
               to="/curriculum"
+              variant="secondary"
               icon={<BookOpen size={16} aria-hidden="true" />}
             >
-              Start with Curriculum
+              Open Curriculum
             </Button>
             <Button
               as={Link}
               to="/system"
-              variant="secondary"
+              variant="ghost"
               icon={<Database size={16} aria-hidden="true" />}
             >
-              View System Status
+              System Status
             </Button>
           </div>
 
