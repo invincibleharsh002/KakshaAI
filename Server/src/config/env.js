@@ -13,6 +13,12 @@ const envSchema = z.object({
     .min(1, "MONGO_URI is required. Set it in Server/.env."),
   CLIENT_URL: z.string().url(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  JWT_SECRET: z.string().min(16).optional(),
+  PYQ_MAX_UPLOAD_BYTES: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(25 * 1024 * 1024),
 });
 
 const result = envSchema.safeParse(process.env);

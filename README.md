@@ -53,6 +53,7 @@ KakshaAI/
 │       │   ├── assessments/
 │       │   ├── diagnostics/
 │       │   └── remediation/
+│   │   └── papers/  (board sample paper studio)
 │       ├── hooks/
 │       ├── layouts/
 │       ├── pages/
@@ -82,6 +83,7 @@ KakshaAI/
 │       └── jobs/
 ├── data/
 │   ├── ncert-chunks/
+│   ├── pyqs/  (private PYQ registry uploads)
 │   └── sample-responses/
 ├── uploads/
 │   └── responses/
@@ -106,7 +108,23 @@ after configuring MongoDB to index all PDF material.
 - `assessments`
 - `responses`
 - `reports`
+- `pyqpapers`
+- `samplepapers`
 - `auditlogs`
+
+## Board Sample Paper API
+
+- `GET /api/papers/pyq` lists private, server-stored PYQ registry entries.
+- `POST /api/papers/pyq/upload` uploads PDF, JSON, or CSV metadata and stores a SHA-256 checksum.
+- `POST /api/sample-papers/generate` creates a marks-balanced draft from the blueprint, NCERT chunks, and selected PYQs.
+- `GET /api/sample-papers/:id` retrieves a draft or approved paper.
+- `PATCH /api/sample-papers/:id` edits, reorders, saves, or approves paper questions.
+
+PYQ files are stored outside static/public execution under `data/pyqs/`. PDF/OCR extraction,
+provider-backed embeddings, MongoDB Atlas Vector Search retrieval, and LLM drafting are
+represented by TODO stubs and will require separate integration. Set `JWT_SECRET` in the
+server environment before production use; development mode provides a clearly marked
+non-production authentication bypass.
 
 ## Prototype Target
 

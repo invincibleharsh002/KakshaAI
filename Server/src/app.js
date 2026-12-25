@@ -6,6 +6,8 @@ import helmet from "helmet";
 import morgan from "morgan";
 import curriculumRoutes from "./routes/curriculum.routes.js";
 import healthRoutes from "./routes/health.routes.js";
+import papersRoutes from "./routes/papers.routes.js";
+import samplePapersRoutes from "./routes/samplePapers.routes.js";
 import { env } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 
@@ -28,6 +30,8 @@ app.use(
 );
 app.use("/api", healthRoutes);
 app.use("/api/curriculum", curriculumRoutes);
+app.use("/api/papers", papersRoutes);
+app.use("/api/sample-papers", samplePapersRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

@@ -41,7 +41,14 @@ const chunkSchema = new mongoose.Schema(
     },
     sourceType: {
       type: String,
-      enum: ["ncert-chapter", "competency-bank"],
+      enum: [
+        "ncert-chapter",
+        "competency-bank",
+        "question-bank",
+        "board-paper",
+        "course-resource",
+        "teacher-resource",
+      ],
       required: true,
       default: "ncert-chapter",
     },

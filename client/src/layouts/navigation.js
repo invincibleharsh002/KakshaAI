@@ -4,6 +4,7 @@ import {
   BookOpen,
   CalendarRange,
   ClipboardCheck,
+  FilePenLine,
   LayoutDashboard,
   Sparkles,
 } from 'lucide-react'
@@ -57,6 +58,13 @@ export const NAV_SECTIONS = [
         title: 'Competency assessment studio',
         description: 'Generate, validate, and approve items',
         icon: ClipboardCheck,
+      },
+      {
+        to: '/board-sample-papers',
+        label: 'Board Sample Papers',
+        title: 'CBSE Board Sample Paper Generator',
+        description: 'Blueprint, PYQ-grounded drafting, and teacher approval',
+        icon: FilePenLine,
       },
       {
         to: '/diagnostics',
