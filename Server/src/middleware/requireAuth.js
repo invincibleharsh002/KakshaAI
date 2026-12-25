@@ -12,7 +12,7 @@ export function requireAuth(req, res, next) {
       return res.status(401).json({ message: "Authentication required." });
     }
     try {
-      req.user = jwt.verify(token, env.JWT_SECRET);
+      req.user = jwt.verify(token, env.JWT_SECRET, { algorithms: ["HS256"] });
       return next();
     } catch {
       return res.status(401).json({ message: "Invalid or expired authentication token." });
