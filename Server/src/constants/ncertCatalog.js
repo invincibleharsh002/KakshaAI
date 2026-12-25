@@ -35,6 +35,7 @@ const CHAPTER_BY_NUMBER = new Map(
 export function inferCorpusMetadata(relativePath) {
   const normalized = relativePath.replaceAll("\\", "/");
   const fileName = normalized.split("/").pop() || normalized;
+  const lowerPath = normalized.toLowerCase();
 
   if (normalized.startsWith("Competency-based/")) {
     return {
@@ -61,6 +62,73 @@ export function inferCorpusMetadata(relativePath) {
       relativePath: normalized,
       sourceType: "ncert-chapter",
     };
+  }
+
+  if (lowerPath.includes("class-10-maths-material/")) {
+    if (/competency|cfpq/i.test(normalized)) {
+      return {
+        board: "CBSE",
+        classLevel: "Class 10",
+        subject: "Mathematics",
+        chapterNumber: null,
+        chapterTitle: "Competency-Based Practice Questions",
+        sourceFile: fileName,
+        relativePath: normalized,
+        sourceType: "competency-bank",
+      };
+    }
+
+    if (/question bank/i.test(normalized)) {
+      return {
+        board: "CBSE",
+        classLevel: "Class 10",
+        subject: "Mathematics",
+        chapterNumber: null,
+        chapterTitle: "Mathematics Question Bank",
+        sourceFile: fileName,
+        relativePath: normalized,
+        sourceType: "question-bank",
+      };
+    }
+
+    if (/question papers|previous year|pqms|sample papers/i.test(normalized)) {
+      return {
+        board: "CBSE",
+        classLevel: "Class 10",
+        subject: "Mathematics",
+        chapterNumber: null,
+        chapterTitle: /basic/i.test(normalized) ? "Mathematics Basic - Board Papers" : "Mathematics Standard - Board Papers",
+        sourceFile: fileName,
+        relativePath: normalized,
+        sourceType: "board-paper",
+      };
+    }
+
+    if (/course structure|paper design/i.test(normalized)) {
+      return {
+        board: "CBSE",
+        classLevel: "Class 10",
+        subject: "Mathematics",
+        chapterNumber: null,
+        chapterTitle: "Question Paper Design & Course Structure",
+        sourceFile: fileName,
+        relativePath: normalized,
+        sourceType: "course-resource",
+      };
+    }
+
+    if (/learning outcomes|teacher resource/i.test(normalized)) {
+      return {
+        board: "CBSE",
+        classLevel: "Class 10",
+        subject: "Mathematics",
+        chapterNumber: null,
+        chapterTitle: "Secondary Mathematics Teacher Resource",
+        sourceFile: fileName,
+        relativePath: normalized,
+        sourceType: "teacher-resource",
+      };
+    }
   }
 
   return {

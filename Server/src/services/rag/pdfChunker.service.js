@@ -51,6 +51,11 @@ export async function scanLocalCorpusPdfs() {
       const fullPath = path.join(currentDir, entry.name);
       if (entry.isDirectory()) {
         await walk(fullPath);
+      } else if (entry.isSymbolicLink()) {
+        const stat = await fs.stat(fullPath);
+        if (stat.isDirectory()) {
+          await walk(fullPath);
+        }
       } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".pdf")) {
         const stat = await fs.stat(fullPath);
         const rel = path.relative(NCERT_DATA_ROOT, fullPath).replaceAll("\\", "/");

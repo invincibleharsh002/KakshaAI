@@ -88,6 +88,14 @@ KakshaAI/
 └── docs/
 ```
 
+## Class 10 Mathematics Corpus Link
+
+The repository includes a Windows junction at `data/ncert-chunks/Class-10-maths-material`
+linked to `C:\Users\invin\KakshaAI\class 10 maths material`. It makes the local NCERT
+chapters, competency papers, question banks, sample papers, and board papers available
+to the corpus scanner and ingestion scripts. Run `npm run seed:ncert` from `Server/`
+after configuring MongoDB to index all PDF material.
+
 ## MongoDB Collections
 
 - `users`

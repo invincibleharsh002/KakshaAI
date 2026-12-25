@@ -453,7 +453,7 @@ function CurriculumPage() {
             <div>
               <h2 className="section-card-title">NCERT &amp; Competency Corpus</h2>
               <p className="section-card-subtitle">
-                Local PDFs detected under <code>data/ncert-chunks/</code>
+                Linked PDFs detected under <code>data/ncert-chunks/</code>, including the NCERT, question bank, competency, and board-paper material folders
               </p>
             </div>
             <Badge tone={corpusState.dbConnected ? 'success' : 'warning'} dot>
