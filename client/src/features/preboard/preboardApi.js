@@ -24,3 +24,8 @@ export async function generatePreboardPaper(blueprint) {
   const response = await apiClient.post('/assessments/preboard', blueprint)
   return response.data
 }
+
+export async function fetchPreboardAssessment(id) {
+  const response = await apiClient.get(`/assessments/${id}`)
+  return response.data
+}

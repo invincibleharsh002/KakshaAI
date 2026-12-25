@@ -87,24 +87,20 @@ function getTopicForSlot(subject, chapterNumber, slotIndex) {
   return topics[slotIndex % topics.length];
 }
 
-function buildPreBoardPrompt({ section, questionNumber, chapterTitle, topicItem, stream, referenceYear }) {
+function buildPreBoardPrompt({ section, chapterTitle, topicItem }) {
   const topicLabel = topicItem?.topic || chapterTitle;
-  const outcomeHint = topicItem?.learningOutcome
-    ? ` Focus: ${topicItem.learningOutcome}`
-    : "";
-  const yearTag = referenceYear ? ` (patterned on CBSE ${referenceYear} ${stream})` : "";
 
   switch (section.type) {
     case "MCQ":
-      return `Q${questionNumber}. [MCQ · ${chapterTitle}] Based on ${topicLabel}${yearTag}, select the correct option from (A), (B), (C), or (D).${outcomeHint}`;
+      return `[${chapterTitle}] Multiple-choice draft item on ${topicLabel}. Replace with a teacher-authored stem and four options (A)–(D) before approval.`;
     case "Assertion-Reason":
-      return `Q${questionNumber}. [Assertion-Reason · ${chapterTitle}] Assertion (A) and Reason (R) are given on ${topicLabel}${yearTag}. Choose whether both are true and R is the correct explanation of A.${outcomeHint}`;
+      return `[${chapterTitle}] Assertion (A) and Reason (R) draft item on ${topicLabel}. Provide both statements and verify the correct option (A)–(D) before approval.`;
     case "Case-Based":
-      return `Q${questionNumber}. [Case Study · ${chapterTitle}] A real-world scenario applying ${topicLabel}${yearTag} is presented. Answer sub-parts (i), (ii), and (iii) using step-wise NCERT reasoning.${outcomeHint}`;
+      return `[${chapterTitle}] Case-based draft item on ${topicLabel}. Author a real-world passage with sub-parts (i) [1 mark], (ii) [1 mark], and (iii) [2 marks with OR choice].`;
     case "Long Answer":
-      return `Q${questionNumber}. [Long Answer · ${chapterTitle}] Derive or solve a multi-step board-level problem on ${topicLabel}${yearTag}, showing all intermediate steps, formulas, and units clearly.${outcomeHint}`;
+      return `[${chapterTitle}] Long-answer draft item on ${topicLabel}. Author a multi-step proof or numerical problem with full marking scheme before approval.`;
     default:
-      return `Q${questionNumber}. [Short Answer · ${chapterTitle}] Solve a structured problem on ${topicLabel}${yearTag} and state the underlying theorem or formula.${outcomeHint}`;
+      return `[${chapterTitle}] Short-answer draft item on ${topicLabel}. Author a concise board-level problem and state the required theorem or formula before approval.`;
   }
 }
 

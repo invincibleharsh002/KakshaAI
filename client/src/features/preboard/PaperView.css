@@ -1,0 +1,425 @@
+.paper-view-shell {
+  display: grid;
+  gap: 18px;
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.paper-view-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.paper-view-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.paper-mode-tabs {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.paper-mode-tab {
+  border: none;
+  background: transparent;
+  padding: 7px 14px;
+  border-radius: 7px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.paper-mode-tab.active {
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 8%);
+}
+
+/* Official CBSE A4 Exam Sheet */
+.cbse-paper-sheet {
+  background: #ffffff;
+  color: #111111;
+  border: 1px solid #d6d3cd;
+  border-radius: 6px;
+  padding: 34px 38px;
+  font-family: Georgia, "Times New Roman", Times, serif;
+  line-height: 1.55;
+  box-shadow: 0 4px 20px rgb(0 0 0 / 5%);
+}
+
+.cbse-paper-top-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.82rem;
+  margin-bottom: 10px;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.cbse-roll-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cbse-roll-cells {
+  display: inline-grid;
+  grid-template-columns: repeat(7, 20px);
+  border-left: 1px solid #111;
+}
+
+.cbse-roll-cells span {
+  height: 20px;
+  border-top: 1px solid #111;
+  border-right: 1px solid #111;
+  border-bottom: 1px solid #111;
+}
+
+.cbse-paper-header {
+  text-align: center;
+  border-bottom: 2px solid #111;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+
+.cbse-paper-school {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cbse-paper-title {
+  margin: 4px 0 2px;
+  font-size: 1.28rem;
+  font-weight: 700;
+}
+
+.cbse-paper-subject {
+  margin: 2px 0 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+.cbse-paper-meta-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.cbse-instructions {
+  border: 1px solid #333;
+  padding: 10px 16px;
+  margin-bottom: 18px;
+  background: #fafafa;
+  font-size: 0.86rem;
+}
+
+.cbse-instructions-title {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.cbse-instructions ol {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 3px;
+}
+
+.cbse-section-block {
+  margin-top: 20px;
+}
+
+.cbse-section-heading {
+  text-align: center;
+  border-top: 1.5px solid #111;
+  border-bottom: 1.5px solid #111;
+  padding: 6px 8px;
+  margin: 0 0 12px;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.cbse-section-heading h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.cbse-section-heading p {
+  margin: 2px 0 0;
+  font-size: 0.84rem;
+  font-style: italic;
+}
+
+.cbse-ar-directions {
+  border: 1px dashed #333;
+  padding: 10px 14px;
+  margin: 10px 0 14px;
+  font-size: 0.86rem;
+  background: #fcfcfc;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.cbse-ar-directions p {
+  margin: 0 0 6px;
+}
+
+.cbse-ar-options-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.cbse-question-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 48px;
+  gap: 8px;
+  align-items: start;
+  padding: 9px 0;
+  border-bottom: 1px solid #eceae4;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.cbse-question-row:last-child {
+  border-bottom: none;
+}
+
+.cbse-q-num {
+  font-weight: 700;
+  font-size: 0.94rem;
+}
+
+.cbse-q-content {
+  font-size: 0.94rem;
+}
+
+.cbse-q-marks {
+  text-align: right;
+  font-weight: 700;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.cbse-mcq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 18px;
+  margin-top: 7px;
+  list-style: none;
+  padding: 0;
+}
+
+.cbse-ar-statements {
+  display: grid;
+  gap: 4px;
+}
+
+.cbse-or-divider {
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  margin: 8px 0;
+}
+
+.cbse-choice-branch {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 4px;
+  align-items: start;
+}
+
+.cbse-choice-label {
+  font-weight: 700;
+}
+
+.cbse-case-passage {
+  margin: 0 0 8px;
+}
+
+.cbse-case-subparts {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.cbse-case-subpart {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 44px;
+  gap: 6px;
+  align-items: start;
+}
+
+.cbse-case-subpart-label {
+  font-weight: 700;
+}
+
+.cbse-figure-box {
+  margin: 10px 0;
+  text-align: center;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.cbse-figure-svg {
+  max-width: 260px;
+  width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+.cbse-figure-caption {
+  font-size: 0.78rem;
+  font-style: italic;
+  color: #444;
+  margin-top: 3px;
+}
+
+/* Answer Key & Marking Scheme View */
+.marking-key-item {
+  padding: 12px 0;
+  border-bottom: 1px solid #e4e2dc;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.marking-key-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 0.94rem;
+  margin-bottom: 6px;
+}
+
+.marking-key-answer {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+}
+
+.marking-steps-list {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+  font-size: 0.87rem;
+  display: grid;
+  gap: 3px;
+}
+
+.marking-rubric-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  margin-top: 6px;
+}
+
+.marking-rubric-table th,
+.marking-rubric-table td {
+  border: 1px solid #ccc;
+  padding: 5px 8px;
+  text-align: left;
+}
+
+.marking-rubric-table th:last-child,
+.marking-rubric-table td:last-child {
+  width: 82px;
+  text-align: right;
+  font-weight: 700;
+}
+
+.marking-alt-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid #333;
+  background: #f8f8f6;
+  font-size: 0.87rem;
+}
+
+/* A4 Print Styles */
+@page {
+  size: A4;
+  margin: 14mm 15mm;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+
+  .no-print,
+  .app-sidebar,
+  .app-topbar,
+  aside,
+  nav {
+    display: none !important;
+  }
+
+  .app-shell,
+  .app-main,
+  .app-content,
+  .paper-view-shell {
+    display: block !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  .cbse-paper-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    font-size: 10.5pt;
+    line-height: 1.45;
+  }
+
+  .cbse-section-heading {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  .cbse-section-heading + .cbse-question-row,
+  .cbse-section-heading + .cbse-ar-directions {
+    break-before: avoid !important;
+    page-break-before: avoid !important;
+  }
+
+  .cbse-question-row,
+  .cbse-ar-directions,
+  .cbse-figure-box,
+  .marking-key-item {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}

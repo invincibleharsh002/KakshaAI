@@ -1,7 +1,10 @@
-import { DEFAULT_PREBOARD_BLUEPRINT } from "../constants/defaultPreboardBlueprint.js";
+import { CBSE_MATH_STANDARD_BLUEPRINT } from "../config/cbseMathBlueprint.js";
 import Question from "../models/Question.model.js";
 import Topic from "../models/Topic.model.js";
-import { createPreboardAssessment } from "../services/assessment/preboard.service.js";
+import {
+  createPreboardAssessment,
+  getPreboardAssessmentById,
+} from "../services/assessment/preboard.service.js";
 import {
   createQuestionSchema,
   formatZodError,
@@ -9,6 +12,7 @@ import {
   preboardBlueprintSchema,
   validateObjectId,
 } from "../validators/preboard.validator.js";
+import { validateQuestionQuality } from "../validators/questionQuality.validator.js";
 
 function createHttpError(statusCode, message) {
   const error = new Error(message);
@@ -33,6 +37,7 @@ export async function listQuestions(req, res, next) {
       topicId: req.query.topicId || undefined,
       type: req.query.type || undefined,
       status: req.query.status || undefined,
+      chapterNo: req.query.chapterNo || undefined,
     });
     if (!parsed.success) {
       throw createHttpError(400, formatZodError(parsed.error));
@@ -42,6 +47,7 @@ export async function listQuestions(req, res, next) {
     if (parsed.data.topicId) filter.topicId = parsed.data.topicId;
     if (parsed.data.type) filter.type = parsed.data.type;
     if (parsed.data.status) filter.status = parsed.data.status;
+    if (parsed.data.chapterNo) filter.chapterNo = parsed.data.chapterNo;
 
     const questions = await Question.find(filter)
       .populate("topicId", "chapterNo chapterNumber chapter topic unit bloomsFocus")
@@ -61,12 +67,26 @@ export async function createQuestion(req, res, next) {
       throw createHttpError(400, formatZodError(parsed.error));
     }
 
-    const topicExists = await Topic.exists({ _id: parsed.data.topicId });
-    if (!topicExists) {
+    const topic = await Topic.findById(parsed.data.topicId).lean();
+    if (!topic) {
       throw createHttpError(404, "Referenced topicId does not exist.");
     }
 
-    const question = await Question.create(parsed.data);
+    const payload = {
+      ...parsed.data,
+      chapterNo: parsed.data.chapterNo ?? topic.chapterNo ?? topic.chapterNumber,
+      unit: parsed.data.unit ?? topic.unit,
+    };
+
+    const quality = validateQuestionQuality(payload);
+    if (!quality.valid) {
+      throw createHttpError(422, `Quality gate failed: ${quality.errors.join(" ")}`);
+    }
+
+    const question = await Question.create({
+      ...payload,
+      validationErrors: [],
+    });
     res.status(201).json({ question });
   } catch (error) {
     next(error);
@@ -80,26 +100,37 @@ export async function approveQuestion(req, res, next) {
       throw createHttpError(400, "Invalid question id.");
     }
 
-    const question = await Question.findByIdAndUpdate(
-      id,
-      { status: "approved" },
-      { new: true, runValidators: true },
-    )
-      .populate("topicId", "chapterNo chapterNumber chapter topic unit bloomsFocus")
-      .lean();
-
-    if (!question) {
+    const existing = await Question.findById(id).populate(
+      "topicId",
+      "chapterNo chapterNumber chapter topic unit bloomsFocus",
+    );
+    if (!existing) {
       throw createHttpError(404, "Question not found.");
     }
 
-    res.json({ question });
+    const quality = validateQuestionQuality(existing.toObject());
+    if (!quality.valid) {
+      existing.status = "invalid";
+      existing.validationErrors = quality.errors;
+      await existing.save();
+      throw createHttpError(
+        422,
+        `Question failed quality gate and was marked invalid: ${quality.errors.join(" ")}`,
+      );
+    }
+
+    existing.status = "approved";
+    existing.validationErrors = [];
+    await existing.save();
+
+    res.json({ question: existing.toObject() });
   } catch (error) {
     next(error);
   }
 }
 
 export function getDefaultPreboardBlueprint(_req, res) {
-  res.json({ blueprint: DEFAULT_PREBOARD_BLUEPRINT });
+  res.json({ blueprint: CBSE_MATH_STANDARD_BLUEPRINT });
 }
 
 export async function generatePreboardPaper(req, res, next) {
@@ -111,6 +142,24 @@ export async function generatePreboardPaper(req, res, next) {
 
     const result = await createPreboardAssessment(parsed.data);
     res.status(201).json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getPreboardAssessment(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!validateObjectId(id)) {
+      throw createHttpError(400, "Invalid assessment id.");
+    }
+
+    const result = await getPreboardAssessmentById(id);
+    if (!result) {
+      throw createHttpError(404, "Assessment not found.");
+    }
+
+    res.json(result);
   } catch (error) {
     next(error);
   }

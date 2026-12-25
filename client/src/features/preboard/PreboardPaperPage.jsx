@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
   CheckCircle2,
   Eye,
   EyeOff,
+  ExternalLink,
   RotateCcw,
   Sparkles,
 } from 'lucide-react'
@@ -30,11 +32,15 @@ const DEFAULT_BLUEPRINT = {
   sections: [
     {
       name: 'Section A',
-      label: 'MCQs & Assertion-Reason',
+      label: 'Multiple Choice & Assertion-Reason Questions',
       type: 'mcq',
       allowedTypes: ['mcq', 'assertion_reason'],
+      typeCounts: { mcq: 18, assertion_reason: 2 },
       count: 20,
       marksEach: 1,
+      internalChoiceCount: 0,
+      minDistinctChapters: 10,
+      maxPerChapter: 2,
       chaptersText: '',
       bloomText: '',
     },
@@ -44,6 +50,9 @@ const DEFAULT_BLUEPRINT = {
       type: 'vsa',
       count: 5,
       marksEach: 2,
+      internalChoiceCount: 2,
+      minDistinctChapters: 4,
+      maxPerChapter: 2,
       chaptersText: '',
       bloomText: '',
     },
@@ -53,6 +62,9 @@ const DEFAULT_BLUEPRINT = {
       type: 'sa',
       count: 6,
       marksEach: 3,
+      internalChoiceCount: 2,
+      minDistinctChapters: 4,
+      maxPerChapter: 2,
       chaptersText: '',
       bloomText: '',
     },
@@ -62,15 +74,21 @@ const DEFAULT_BLUEPRINT = {
       type: 'la',
       count: 4,
       marksEach: 5,
+      internalChoiceCount: 2,
+      minDistinctChapters: 4,
+      maxPerChapter: 2,
       chaptersText: '',
       bloomText: '',
     },
     {
       name: 'Section E',
-      label: 'Case-Based Integrated Units',
+      label: 'Case Study Based Questions',
       type: 'case',
       count: 3,
       marksEach: 4,
+      internalChoiceCount: 3,
+      minDistinctChapters: 3,
+      maxPerChapter: 1,
       chaptersText: '',
       bloomText: '',
     },
@@ -177,10 +195,15 @@ function PreboardPaperPage() {
           const bloomMix = parseBloomText(sec.bloomText)
           return {
             name: sec.name,
+            label: sec.label,
             type: sec.type,
             ...(sec.allowedTypes ? { allowedTypes: sec.allowedTypes } : {}),
+            ...(sec.typeCounts ? { typeCounts: sec.typeCounts } : {}),
             count: Number(sec.count),
             marksEach: Number(sec.marksEach),
+            ...(sec.internalChoiceCount != null ? { internalChoiceCount: sec.internalChoiceCount } : {}),
+            ...(sec.minDistinctChapters != null ? { minDistinctChapters: sec.minDistinctChapters } : {}),
+            ...(sec.maxPerChapter != null ? { maxPerChapter: sec.maxPerChapter } : {}),
             ...(chapters.length > 0 ? { chapters } : {}),
             ...(bloomMix ? { bloomMix } : {}),
           }
@@ -468,14 +491,25 @@ function PreboardPaperPage() {
                       Mathematical expressions rendered with KaTeX
                     </p>
                   </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setShowAnswers((prev) => !prev)}
-                    icon={showAnswers ? <EyeOff size={14} /> : <Eye size={14} />}
-                  >
-                    {showAnswers ? 'Hide Answers' : 'Show Answers'}
-                  </Button>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {result?.assessment?._id && (
+                      <Link
+                        to={`/paper/${result.assessment._id}`}
+                        state={{ paper }}
+                        className="ui-button ui-button-primary ui-button-sm"
+                      >
+                        <ExternalLink size={14} /> Open CBSE Paper (/paper/:id)
+                      </Link>
+                    )}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setShowAnswers((prev) => !prev)}
+                      icon={showAnswers ? <EyeOff size={14} /> : <Eye size={14} />}
+                    >
+                      {showAnswers ? 'Hide Answers' : 'Show Answers'}
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardBody>
                   <div className="paper-sheet-header">
@@ -528,19 +562,44 @@ function PreboardPaperPage() {
                             {q.caseStudy && (
                               <div className="rendered-case-study">
                                 <strong>Case Study: </strong>
-                                <MathText text={q.caseStudy} />
+                                <MathText
+                                  text={
+                                    typeof q.caseStudy === 'string'
+                                      ? q.caseStudy
+                                      : q.caseStudy.passage
+                                  }
+                                />
+                                {Array.isArray(q.caseStudy.subParts) && (
+                                  <ul className="rendered-options" style={{ marginTop: 6 }}>
+                                    {q.caseStudy.subParts.map((part) => (
+                                      <li key={part.label}>
+                                        <strong>({part.label}) [{part.marks}m] </strong>
+                                        <MathText text={part.text} />
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
                               </div>
                             )}
 
-                            <div className="rendered-question-text">
-                              <MathText text={q.text} />
-                            </div>
+                            {!q.caseStudy && (
+                              <div className="rendered-question-text">
+                                <MathText text={q.stem || q.text} />
+                              </div>
+                            )}
 
                             {q.options?.length > 0 && (
                               <ul className="rendered-options">
                                 {q.options.map((opt, optIdx) => (
-                                  <li key={optIdx}>
-                                    <MathText text={opt} />
+                                  <li key={opt?.key || optIdx}>
+                                    {typeof opt === 'string' ? (
+                                      <MathText text={opt} />
+                                    ) : (
+                                      <>
+                                        <strong>({opt.key}) </strong>
+                                        <MathText text={opt.text} />
+                                      </>
+                                    )}
                                   </li>
                                 ))}
                               </ul>
@@ -549,8 +608,8 @@ function PreboardPaperPage() {
                             {showAnswers && (
                               <div className="rendered-answer-box">
                                 <div>
-                                  <strong>Answer: </strong>
-                                  <MathText text={q.answer} />
+                                  <strong>Answer Key: </strong>
+                                  <MathText text={q.answerKey || q.answer} />
                                 </div>
                                 {q.explanation && (
                                   <div>

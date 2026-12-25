@@ -4,6 +4,7 @@ import {
   createQuestion,
   generatePreboardPaper,
   getDefaultPreboardBlueprint,
+  getPreboardAssessment,
   listQuestions,
   listTopics,
 } from "../controllers/preboard.controller.js";
@@ -19,5 +20,6 @@ router.patch("/questions/:id/approve", requireDb, approveQuestion);
 
 router.get("/assessments/preboard/default-blueprint", getDefaultPreboardBlueprint);
 router.post("/assessments/preboard", requireDb, generatePreboardPaper);
+router.get("/assessments/:id", requireDb, getPreboardAssessment);
 
 export default router;
