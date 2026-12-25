@@ -19,6 +19,7 @@ import {
   CardBody,
   CardHeader,
 } from '../../components/common'
+import { jsPDF } from 'jspdf'
 import {
   fetchPyqPapers,
   generateSamplePaper,
@@ -486,6 +487,91 @@ function BoardSamplePapersPage() {
 </body>
 </html>`)
     win.document.close()
+  }
+
+  const downloadPdf = (includeAnswers = false) => {
+    if (!paper) return
+
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
+    const margin = 16
+    const pageWidth = pdf.internal.pageSize.getWidth()
+    const pageHeight = pdf.internal.pageSize.getHeight()
+    const contentWidth = pageWidth - margin * 2
+    let y = 18
+
+    const ensureSpace = (height) => {
+      if (y + height > pageHeight - 16) {
+        pdf.addPage()
+        y = 18
+      }
+    }
+
+    const writeText = (text, fontSize = 10, style = 'normal', indent = 0) => {
+      pdf.setFont('times', style)
+      pdf.setFontSize(fontSize)
+      const lines = pdf.splitTextToSize(String(text || ''), contentWidth - indent)
+      ensureSpace(lines.length * fontSize * 0.42)
+      pdf.text(lines, margin + indent, y)
+      y += lines.length * fontSize * 0.42 + 2
+    }
+
+    pdf.setFont('times', 'bold')
+    pdf.setFontSize(16)
+    pdf.text(
+      `${paper.board} CLASS X PRE-BOARD EXAMINATION (${paper.examYear})`,
+      pageWidth / 2,
+      y,
+      { align: 'center' },
+    )
+    y += 8
+    pdf.setFontSize(12)
+    pdf.text(
+      `${paper.subject} (${paper.paperStream || form.paperStream})`,
+      pageWidth / 2,
+      y,
+      { align: 'center' },
+    )
+    y += 9
+
+    writeText(
+      `Time Allowed: ${paper.durationMinutes} minutes        Maximum Marks: ${paper.totalMarks}`,
+      10,
+      'bold',
+    )
+    y += 2
+
+    groupedSections.forEach(([sectionName, items]) => {
+      ensureSpace(18)
+      writeText(sectionName, 12, 'bold')
+
+      items.forEach((question) => {
+        ensureSpace(24)
+        writeText(
+          `Q${question.questionNumber}. [${question.marks} ${question.marks === 1 ? 'Mark' : 'Marks'}]`,
+          10,
+          'bold',
+        )
+        writeText(question.prompt, 10)
+
+        if (includeAnswers) {
+          writeText(`Answer: ${question.answer}`, 9)
+          writeText(`Marking Scheme: ${question.markingScheme}`, 9)
+          const sources = (question.citations || [])
+            .map((citation) =>
+              `${citation.sourceFile || ''}${citation.year ? ` (${citation.year})` : ''}${citation.pageNumber ? `, page ${citation.pageNumber}` : ''}`,
+            )
+            .filter(Boolean)
+            .join('; ')
+          writeText(`Sources: ${sources || 'No citation recorded'}`, 8, 'italic')
+        }
+        y += 3
+      })
+    })
+
+    const suffix = includeAnswers ? 'Teacher-Copy' : 'Student-Paper'
+    pdf.save(
+      `CBSE-Class-10-${paper.subject}-${suffix}-${paper.examYear}.pdf`,
+    )
   }
 
   return (
@@ -983,6 +1069,20 @@ function BoardSamplePapersPage() {
                     icon={<Printer size={15} />}
                   >
                     Print Teacher Copy
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => downloadPdf(false)}
+                    icon={<Download size={15} />}
+                  >
+                    Download PDF
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => downloadPdf(true)}
+                    icon={<Download size={15} />}
+                  >
+                    Download Teacher PDF
                   </Button>
                   <Button
                     variant="secondary"

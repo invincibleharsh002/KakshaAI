@@ -10,3 +10,5 @@ logs/
 .vscode/*
 !.vscode/settings.json
 coverage/
+Server/data/ncert/
+server/data/ncert/

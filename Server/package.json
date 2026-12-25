@@ -11,10 +11,13 @@
     "start": "node src/index.js",
     "seed": "node src/seed/seed.js",
     "seed:ncert": "node scripts/ingestNcert.js",
+    "ingest": "node src/ingest/ingest.js",
+    "index:vector": "node src/ingest/createVectorIndex.js",
     "test": "node --test tests/unit/*.test.js",
     "test:jest": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand"
   },
   "dependencies": {
+    "@google/genai": "^3.12.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",

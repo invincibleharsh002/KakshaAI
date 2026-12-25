@@ -7,6 +7,7 @@ import {
   FilePenLine,
   FileSpreadsheet,
   LayoutDashboard,
+  Search,
   Sparkles,
 } from 'lucide-react'
 
@@ -40,6 +41,13 @@ export const NAV_SECTIONS = [
         title: 'Curriculum & NCERT KB',
         description: 'Topics, outcomes, and indexed chunks',
         icon: BookOpen,
+      },
+      {
+        to: '/knowledge-search',
+        label: 'Knowledge Search',
+        title: 'NCERT Knowledge Search',
+        description: 'Vector search over indexed math chunks with KaTeX',
+        icon: Search,
       },
       {
         to: '/planner',

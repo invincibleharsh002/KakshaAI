@@ -98,6 +98,38 @@ chapters, competency papers, question banks, sample papers, and board papers ava
 to the corpus scanner and ingestion scripts. Run `npm run seed:ncert` from `Server/`
 after configuring MongoDB to index all PDF material.
 
+## NCERT Embeddings, Ingestion, and Vector Search
+
+KakshaAI supports semantic retrieval over cleaned CBSE Class X Mathematics markdown chapters using `@google/genai` embeddings (`gemini-embedding-001`, 768 dimensions by default) and MongoDB Atlas Vector Search (with an automatic in-Node cosine similarity fallback).
+
+1. **Configure environment variables** in `Server/.env` (see `Server/.env.example`):
+   - `MONGO_URI` — MongoDB connection string
+   - `GEMINI_API_KEY` — Google Gemini API key (never committed or logged)
+   - `EMBEDDING_MODEL=gemini-embedding-001`
+   - `EMBEDDING_DIM=768`
+   - `VECTOR_INDEX_NAME=chunk_embedding_index`
+
+2. **Place cleaned chapter markdown files** in `Server/data/ncert/chapter-XX.md` (gitignored), or test with the committed demo file `Server/data/sample/chapter-demo.md`.
+
+3. **Run ingestion** from `Server/`:
+   ```bash
+   # Ingest a specific chapter (e.g. Server/data/ncert/chapter-04.md)
+   npm run ingest -- --chapter 4
+
+   # Ingest all chapter-XX.md files in Server/data/ncert/
+   npm run ingest
+
+   # Demo ingestion using the committed original sample file
+   npm run ingest -- --sample
+   ```
+   Ingestion is idempotent (safe to re-run without creating duplicate chunks) and preserves inline `$...$` and display `$$...$$` LaTeX blocks.
+
+4. **Create the MongoDB Atlas Vector Search index** from `Server/`:
+   ```bash
+   npm run index:vector
+   ```
+   This creates (or updates) the `vectorSearch` index on `chunks.embedding` with `numDimensions = EMBEDDING_DIM` and `cosine` similarity. If you are running local MongoDB without Atlas Vector Search, `POST /api/knowledge/search` automatically falls back to in-Node cosine similarity and logs which path was used.
+
 ## MongoDB Collections
 
 - `users`
