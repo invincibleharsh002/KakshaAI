@@ -1,188 +1,212 @@
 # KakshaAI
 
-**AI-Assisted Competency-Based Assessment Generation and Post-Test Diagnostics for Teachers**
+**AI-Assisted Competency-Based Assessment Generation, CBSE Pre-Board Paper Authoring, and Post-Test Diagnostics for Teachers**
 
-A MERN stack system aligned with NEP 2020 and NCF-SE 2023. KakshaAI helps teachers turn NCERT chapter scope into period-wise teaching plans, competency-tagged assessments, post-test diagnostics, and targeted remedial instruction.
+A MERN stack system aligned with **NEP 2020**, **NCF-SE 2023**, and the **CBSE Class X Mathematics (Standard — Code 041)** board examination design. KakshaAI combines an NCERT vector knowledge base, a deterministic black-and-white SVG/HTML figure engine, RAG-backed Gemini question generation with a 5-stage verification pipeline, a backtracking CBSE 80-mark pre-board assembler, and an A4 print-ready exam paper studio.
 
-## Project Scope
+---
 
-- Generate period-wise teaching plans from chapter scope, topic weightage, and weekly periods.
-- Generate MCQs, short-answer questions, and case-based assessments with answer keys and Bloom's taxonomy tags.
-- Validate generated assessments through answer checking, duplicate detection, and format validation.
-- Analyze uploaded response CSVs using item difficulty, discrimination index, topic-wise mastery, and distractor analysis.
-- Generate reviewable class and student diagnostic reports with React and Recharts.
-- Recommend remedial lecture plans ranked by topic error rate and syllabus weightage.
-- Support retrieval-augmented generation (RAG) over indexed NCERT textbook content.
-- Keep teachers in control of every generated output through a review and approval workflow.
+## Key Capabilities
+
+- **NCERT Knowledge Base & Vector Retrieval (`/knowledge-search`):**
+  - LaTeX-safe markdown chunker (~200–400 words with overlap, preserving `$...$` and `$$...$$` formulas).
+  - Gemini embeddings (`gemini-embedding-001`, 768 dimensions) stored in MongoDB `Chunk` documents with idempotent upserts.
+  - MongoDB Atlas `$vectorSearch` with automatic in-Node cosine similarity fallback (`POST /api/knowledge/search`).
+- **Deterministic Exam Figure Engine (`/figures-demo`):**
+  - 9 pure React/SVG (and monochrome HTML table) components sized for a 6 cm print column: `polynomialGraph`, `linearPairGraph`, `similarTriangles`, `circleTangents`, `circleSectorSegment`, `heightsDistances`, `combinedSolid`, `frequencyTable`, and `coordinatePlane`.
+  - Shared Zod schema (`shared/figureSpec.schema.js`) used by both client and server; raw SVG from LLMs is never accepted.
+  - Deterministic alt-text generation and a flagged `"Figure unavailable"` fallback box.
+- **RAG Question Generation & Teacher Review (`/generate-review`):**
+  - `POST /api/questions/generate` retrieves chapter chunks inside untrusted delimiters and calls Gemini (`@google/genai`) with structured JSON `responseSchema`.
+  - Per-type CBSE prompt templates (`mcq`, `assertion_reason`, `vsa`, `sa`, `la`, `case`).
+  - 5-stage pre-save validation pipeline: (a) quality gate, (b) restricted `mathjs` numeric re-check, (c) independent second Gemini solve, (d) embedding cosine near-duplicate detection, and (e) shared Zod `figureSpec` validation.
+  - Failing items are saved as `rejected` with reasons; passing items save as `draft` for teacher **Approve / Edit / Reject** review, with per-item `AuditLog` entries and dedicated rate limiting.
+- **CBSE Class X Mathematics (Standard) Pre-Board Studio (`/preboard-paper`, `/paper/:id`):**
+  - Official 80-mark, 38-question blueprint (`Server/src/config/cbseMathBlueprint.js`): Section A (`20 × 1`: 18 MCQ + 2 Assertion-Reason), B (`5 × 2`, 2 internal choices), C (`6 × 3`, 2 internal choices), D (`4 × 5`, 2 internal choices), E (`3 × 4` case studies with `1+1+2` sub-parts and internal choice on `(iii)`).
+  - Backtracking assembler enforcing zero reuse, chapter spread, all 14 rationalized chapters, unit targets (`±2` marks), and `≥ 50%` competency-based marks, with a detailed shortfall report when the bank is incomplete.
+  - Print-ready A4 layout at `/paper/:id` with KaTeX math rendering, standard Assertion-Reason directions printed once before Q19, `(a) / OR / (b)` internal choices, inline figures, and a separate **Answer Key & Marking Scheme** view.
+  - Conformance CLI (`npm run check:paper <assessmentId>`).
+- **Curriculum, Teaching Planner, Diagnostics & Remediation:**
+  - Rationalized 14-chapter CBSE Class X Mathematics corpus scanner (deduplicated local PDFs + previous-year board papers), period-wise teaching plans, post-test diagnostics, and remediation tracking.
+
+---
 
 ## Technology Stack
 
-### Frontend
+- **Frontend:** React 19, Vite 8, React Router, KaTeX, Recharts, Zod, Lucide Icons
+- **Backend:** Node.js (ESM), Express, Mongoose, Zod, `mathjs`, `pdf-parse`, `helmet`, `express-mongo-sanitize`, `express-rate-limit`
+- **Database:** MongoDB / MongoDB Atlas Vector Search
+- **AI:** Google Gemini (`@google/genai` — `gemini-helium` for structured generation/verification, `gemini-embedding-001` for embeddings)
 
-- React
-- Vite
-- Recharts
-
-### Backend
-
-- Node.js
-- Express.js
-- MongoDB
-- MongoDB Atlas Vector Search
-- REST APIs
-
-### AI and Knowledge
-
-- Gemini or OpenAI APIs
-- Local Ollama models
-- NCERT textbook retrieval
+---
 
 ## Repository Structure
 
 ```text
 KakshaAI/
+├── shared/
+│   └── figureSpec.schema.js         # Shared Zod schema + alt-text builder (client & server)
 ├── client/
-│   ├── public/
 │   └── src/
-│       ├── assets/
-│       ├── components/
-│       │   └── common/
+│       ├── components/common/       # Shared UI primitives & KaTeX MathText
+│       ├── figures/                 # 9 deterministic exam figure components + /figures-demo
 │       ├── features/
-│       │   ├── curriculum/
-│       │   ├── planner/
-│       │   ├── assessments/
-│       │   ├── diagnostics/
-│       │   └── remediation/
-│   │   └── papers/  (board sample paper studio)
-│       ├── hooks/
+│       │   ├── curriculum/          # Curriculum & NCERT corpus browser
+│       │   ├── knowledge/           # /knowledge-search (semantic vector search + KaTeX)
+│       │   ├── questions/           # /generate-review (RAG generator + 5-stage review queue)
+│       │   ├── preboard/            # /preboard-paper & /paper/:id (CBSE A4 paper + Answer Key)
+│       │   ├── papers/              # /board-sample-papers (PYQ archive studio)
+│       │   ├── planner/             # Teaching planner
+│       │   ├── assessments/         # Assessment studio
+│       │   ├── diagnostics/         # Post-test diagnostics
+│       │   └── remediation/         # Targeted remediation
 │       ├── layouts/
 │       ├── pages/
 │       ├── services/
-│       ├── store/
-│       └── styles/
+│       └── store/
 ├── Server/
+│   ├── data/
+│   │   ├── ncert/                   # Gitignored cleaned chapter-XX.md files
+│   │   └── sample/chapter-demo.md   # Committed original demo chapter
 │   ├── scripts/
-│   └── src/
-│       ├── config/
-│       ├── constants/
-│       ├── controllers/
-│       ├── middleware/
-│       ├── models/
-│       ├── routes/
-│       ├── services/
-│       │   ├── llm/
-│       │   ├── rag/
-│       │   ├── assessment/
-│       │   ├── diagnostics/
-│       │   ├── remediation/
-│       │   ├── csv/
-│       │   └── security/
-│       ├── types/
-│       ├── utils/
-│       ├── validators/
-│       └── jobs/
-├── data/
-│   ├── ncert-chunks/
-│   ├── pyqs/  (private PYQ registry uploads)
-│   └── sample-responses/
-├── uploads/
-│   └── responses/
-└── docs/
+│   │   ├── ingestNcert.js           # PDF corpus indexer
+│   │   └── checkPaper.js            # CBSE blueprint conformance CLI
+│   ├── src/
+│   │   ├── config/                  # env.js (Zod), db.js, cbseMathBlueprint.js
+│   │   ├── constants/               # ncertCatalog.js (14 rationalized chapters)
+│   │   ├── controllers/
+│   │   ├── ingest/                  # chunker.js, ingest.js, createVectorIndex.js
+│   │   ├── middleware/              # requireAuth, requireDb, errorHandler
+│   │   ├── models/                  # Topic, Chunk, Question, Assessment, AuditLog, PyqPaper, SamplePaper
+│   │   ├── prompts/                 # Per-type CBSE prompt templates (mcq, assertion_reason, vsa, sa, la, case)
+│   │   ├── routes/
+│   │   ├── seed/                    # curriculum.js (14 chapters + seed bank), seed.js (with quality audit)
+│   │   ├── services/
+│   │   │   ├── assessment/          # preboard.service.js, paperConformance.service.js
+│   │   │   ├── audit/
+│   │   │   ├── llm/                 # questionGenerator.service.js, questionValidators.service.js
+│   │   │   ├── papers/
+│   │   │   ├── rag/
+│   │   │   ├── embedding.service.js
+│   │   │   └── retrieval.service.js
+│   │   └── validators/
+│   └── tests/unit/
+└── data/
+    ├── ncert-chunks/                # Local NCERT PDFs & Windows junction to Class-10-maths-material
+    └── pyqs/                        # Private PYQ uploads
 ```
 
-## Class 10 Mathematics Corpus Link
+---
 
-The repository includes a Windows junction at `data/ncert-chunks/Class-10-maths-material`
-linked to `C:\Users\invin\KakshaAI\class 10 maths material`. It makes the local NCERT
-chapters, competency papers, question banks, sample papers, and board papers available
-to the corpus scanner and ingestion scripts. Run `npm run seed:ncert` from `Server/`
-after configuring MongoDB to index all PDF material.
+## Setup & Running Locally
 
-## NCERT Embeddings, Ingestion, and Vector Search
+### 1. Environment Configuration (`Server/.env`)
+Copy `Server/.env.example` to `Server/.env` and fill in your values:
 
-KakshaAI supports semantic retrieval over cleaned CBSE Class X Mathematics markdown chapters using `@google/genai` embeddings (`gemini-embedding-001`, 768 dimensions by default) and MongoDB Atlas Vector Search (with an automatic in-Node cosine similarity fallback).
+```env
+PORT=5000
+MONGO_URI=your_mongodb_connection_string
+CLIENT_URL=http://localhost:5173
+NODE_ENV=development
+GEMINI_API_KEY=your_google_ai_studio_key
+GEMINI_MODEL=gemini-helium
+EMBEDDING_MODEL=gemini-embedding-001
+EMBEDDING_DIM=768
+VECTOR_INDEX_NAME=chunk_embedding_index
+DUPLICATE_SIMILARITY_THRESHOLD=0.90
+```
 
-1. **Configure environment variables** in `Server/.env` (see `Server/.env.example`):
-   - `MONGO_URI` — MongoDB connection string
-   - `GEMINI_API_KEY` — Google Gemini API key (never committed or logged)
-   - `EMBEDDING_MODEL=gemini-embedding-001`
-   - `EMBEDDING_DIM=768`
-   - `VECTOR_INDEX_NAME=chunk_embedding_index`
+> `GEMINI_API_KEY` is never logged or committed. `Server/.env` is gitignored.
 
-2. **Place cleaned chapter markdown files** in `Server/data/ncert/chapter-XX.md` (gitignored), or test with the committed demo file `Server/data/sample/chapter-demo.md`.
+### 2. Install & Run
+```bash
+# Backend (port 5000)
+cd Server
+npm install
+npm run seed          # Seeds 14 Class X Maths topics + audited sample questions
+npm run dev
 
-3. **Run ingestion** from `Server/`:
+# Frontend (port 5173, proxies /api -> localhost:5000)
+cd client
+npm install
+npm run dev
+```
+Or run `npm run start:local` from the repository root to launch both together.
+
+---
+
+## NCERT Embeddings, Ingestion & Vector Search
+
+1. Place cleaned chapter markdown files in `Server/data/ncert/chapter-XX.md` (gitignored), or use the committed original sample file `Server/data/sample/chapter-demo.md`.
+2. Run ingestion from `Server/`:
    ```bash
-   # Ingest a specific chapter (e.g. Server/data/ncert/chapter-04.md)
-   npm run ingest -- --chapter 4
-
-   # Ingest all chapter-XX.md files in Server/data/ncert/
-   npm run ingest
-
-   # Demo ingestion using the committed original sample file
-   npm run ingest -- --sample
+   npm run ingest -- --chapter 4     # Ingest Server/data/ncert/chapter-04.md
+   npm run ingest                    # Ingest all chapter-XX.md files
+   npm run ingest -- --sample        # Demo ingestion with chapter-demo.md
    ```
-   Ingestion is idempotent (safe to re-run without creating duplicate chunks) and preserves inline `$...$` and display `$$...$$` LaTeX blocks.
-
-4. **Create the MongoDB Atlas Vector Search index** from `Server/`:
+   Ingestion is idempotent and keeps inline `$...$` and display `$$...$$` LaTeX blocks intact.
+3. Create (or update) the MongoDB Atlas Vector Search index from `Server/`:
    ```bash
    npm run index:vector
    ```
-   This creates (or updates) the `vectorSearch` index on `chunks.embedding` with `numDimensions = EMBEDDING_DIM` and `cosine` similarity. If you are running local MongoDB without Atlas Vector Search, `POST /api/knowledge/search` automatically falls back to in-Node cosine similarity and logs which path was used.
+   If Atlas Vector Search is unavailable (e.g., local MongoDB), `POST /api/knowledge/search` automatically falls back to in-Node cosine similarity and logs which path was used.
 
-## MongoDB Collections
+---
 
-- `users`
-- `topics`
-- `chunks`
-- `plans`
-- `questions`
-- `assessments`
-- `responses`
-- `reports`
-- `pyqpapers`
-- `samplepapers`
-- `auditlogs`
+## Verifying a Generated Paper & Running Tests
 
-## Board Sample Paper API
+```bash
+# From Server/
+npm test                              # Runs all unit tests (validators, chunker, figures, blueprint, conformance)
+npm run check:paper <assessmentId>    # Verifies a generated paper against cbseMathBlueprint.js (exits non-zero on failure)
 
-- `GET /api/papers/pyq` lists private, server-stored PYQ registry entries.
-- `POST /api/papers/pyq/upload` uploads PDF, JSON, or CSV metadata and stores a SHA-256 checksum.
-- `POST /api/sample-papers/generate` creates a marks-balanced draft from the blueprint, NCERT chunks, and selected PYQs.
-- `GET /api/sample-papers/:id` retrieves a draft or approved paper.
-- `PATCH /api/sample-papers/:id` edits, reorders, saves, or approves paper questions.
+# From client/
+npm run lint                          # Oxlint check
+npm run build                         # Production Vite build
+```
 
-PYQ files are stored outside static/public execution under `data/pyqs/`. PDF/OCR extraction,
-provider-backed embeddings, MongoDB Atlas Vector Search retrieval, and LLM drafting are
-represented by TODO stubs and will require separate integration. Set `JWT_SECRET` in the
-server environment before production use; development mode provides a clearly marked
-non-production authentication bypass.
+---
 
-## Prototype Target
+## Sharing Localhost Without Deploying (Live Demo with Guide)
 
-The prototype will initially cover one board, class, and subject. The proposed target is **CBSE Class X Science**.
+Because Vite proxies `/api` to `http://localhost:5000` and `client/vite.config.js` allows tunnel hostnames (`.trycloudflare.com`, `.ngrok-free.app`, `.loca.lt`), you only need to expose **port `5173`** while both servers are running on your laptop:
 
-## Semester I Work
+1. Start both backend (`5000`) and frontend (`5173`).
+2. Run a free **Cloudflare Quick Tunnel** (no account required):
+   ```powershell
+   winget install Cloudflare.cloudflared   # first time only
+   cloudflared tunnel --url http://localhost:5173
+   ```
+3. Share the generated `https://<random-name>.trycloudflare.com` URL with your guide. Access stops automatically as soon as you press `Ctrl + C` or shut down your laptop.
 
-- Literature review
-- MERN application architecture
-- NCERT knowledge base
-- Period-wise teaching planner
-- Assessment generator and validators
-- Basic React and Recharts dashboard
+---
 
-## Semester II Work
+## Key API Endpoints
 
-- Advanced misconception analysis
-- Remediation planning
-- Security hardening
-- Evaluation using synthetic data
-- Teacher ratings for correctness, curriculum alignment, and clarity
-- Comparison against a plain-LLM baseline
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/knowledge/search` | Semantic vector search over NCERT chunks (`{ query, chapterNo?, topK? }`, max 300 chars) |
+| `GET` | `/api/topics` | List CBSE Class X Mathematics topics (14 rationalized chapters) |
+| `GET` | `/api/questions` | List question bank items (`?status=&type=&chapterNo=&topicId=`) |
+| `POST` | `/api/questions` | Create a question (validated by quality gate + shared `figureSpec` schema) |
+| `POST` | `/api/questions/generate` | Rate-limited RAG + Gemini structured question generation with 5-stage validators |
+| `PATCH` | `/api/questions/:id` | Edit question fields |
+| `PATCH` | `/api/questions/:id/approve` | Run quality gate and approve question into pre-board bank |
+| `PATCH` | `/api/questions/:id/reject` | Reject a question with reason + audit log |
+| `GET` | `/api/assessments/preboard/default-blueprint` | Fetch official CBSE 80-mark Class X Maths (Standard) blueprint |
+| `POST` | `/api/assessments/preboard` | Assemble a non-repeating pre-board paper with coverage & shortfall report |
+| `GET` | `/api/assessments/:id` | Fetch a saved assessment for `/paper/:id` (Question Paper + Answer Key view) |
+
+---
+
+## Automatic Local MongoDB Reconnection
+
+- The server starts immediately and retries MongoDB every 30 seconds.
+- In MongoDB Atlas, keep your laptop's current public IPv4 address in **Security → Network Access** so Atlas accepts connections.
 
 ## Safety and Data Considerations
 
-- All AI-generated content remains a reviewable draft.
-- LLM outputs should be checked against source context.
-- Prompt-injection and unsafe input handling should be protected at the backend.
-- Student data and uploaded response files should be handled according to privacy requirements.
+- All AI-generated questions enter as reviewable drafts (or auto-rejected if any validator fails) and require explicit teacher approval before appearing on a pre-board paper.
+- Retrieved NCERT text is isolated inside untrusted delimiters so prompt injection inside documents is ignored.
+- Raw SVG/HTML markup is rejected by the shared Zod `figureSpec` schema; only deterministic React/SVG templates render figures.
+- API keys (`GEMINI_API_KEY`, `MONGO_URI`, `JWT_SECRET`) are validated with Zod, gitignored, and never logged.

@@ -6,7 +6,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     allowedHosts: [
-      'lib-drink-advancement-ranking.trycloudflare.com',
+      '.trycloudflare.com',
+      '.ngrok-free.app',
+      '.loca.lt',
     ],
     fs: {
       allow: ['..'],
