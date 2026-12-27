@@ -10,5 +10,10 @@ logs/
 .vscode/*
 !.vscode/settings.json
 coverage/
+data/ncert-chunks/
+Server/data/
+!Server/data/sample/
+!Server/data/sample/chapter-demo.md
 Server/data/ncert/
 server/data/ncert/
+uploads/

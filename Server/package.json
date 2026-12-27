@@ -13,6 +13,8 @@
     "seed:ncert": "node scripts/ingestNcert.js",
     "ingest": "node src/ingest/ingest.js",
     "index:vector": "node src/ingest/createVectorIndex.js",
+    "migrate:mapping": "node scripts/migrateMapping.js",
+    "audit:mapping": "node scripts/auditMapping.js",
     "check:paper": "node scripts/checkPaper.js",
     "test": "node --test tests/unit/*.test.js",
     "test:jest": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand"
@@ -30,7 +32,9 @@
     "mongoose": "^9.13.6",
     "morgan": "^1.10.0",
     "multer": "^2.0.2",
+    "pdf-lib": "^1.17.1",
     "pdf-parse": "^2.4.5",
+    "qrcode": "^1.5.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {

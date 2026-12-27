@@ -238,3 +238,62 @@ export function runQualityGateCheck(question) {
     reason: res.errors.join("; "),
   };
 }
+
+/**
+ * (f) Chapter-consistency validator:
+ * Searches the entire corpus with the generated stem embedding and rejects with
+ * reason "chapter_mismatch" unless the nearest chunk belongs to expectedChapterNo
+ * and has similarity >= threshold.
+ */
+export async function checkChapterConsistency(
+  candidateEmbedding,
+  expectedChapterNo,
+  searchWholeCorpusFn,
+  threshold = env.CHAPTER_CONSISTENCY_THRESHOLD,
+) {
+  if (!Array.isArray(candidateEmbedding) || candidateEmbedding.length === 0) {
+    return {
+      passed: false,
+      code: "chapter_mismatch",
+      expectedChapterNo,
+      nearestChapterNo: null,
+      similarity: 0,
+      threshold,
+      reason: "chapter_mismatch: missing stem embedding for chapter consistency check.",
+    };
+  }
+
+  const { results = [] } = await searchWholeCorpusFn(candidateEmbedding, {
+    chapterNo: null,
+    topK: 1,
+  });
+
+  if (results.length === 0) {
+    return {
+      passed: true,
+      skipped: true,
+      expectedChapterNo,
+      nearestChapterNo: null,
+      similarity: 0,
+      threshold,
+      reason: "",
+    };
+  }
+
+  const nearest = results[0];
+  const sameChapter = Number(nearest.chapterNo) === Number(expectedChapterNo);
+  const aboveThreshold = Number(nearest.score || 0) >= threshold;
+  const passed = sameChapter && aboveThreshold;
+
+  return {
+    passed,
+    code: passed ? "" : "chapter_mismatch",
+    expectedChapterNo: Number(expectedChapterNo),
+    nearestChapterNo: nearest.chapterNo ?? null,
+    similarity: Number(Number(nearest.score || 0).toFixed(4)),
+    threshold,
+    reason: passed
+      ? ""
+      : `chapter_mismatch (nearest chunk is Ch.${nearest.chapterNo ?? "?"} with similarity ${Number(nearest.score || 0).toFixed(3)}, expected Ch.${expectedChapterNo} >= ${threshold})`,
+  };
+}

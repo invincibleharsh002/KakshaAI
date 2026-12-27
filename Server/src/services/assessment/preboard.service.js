@@ -12,12 +12,7 @@ import { BLOOM_LEVELS, CBSE_MATHS_UNITS } from "../../models/Topic.model.js";
 import { validateQuestionQuality } from "../../validators/questionQuality.validator.js";
 
 function getChapterNo(question) {
-  return (
-    question?.chapterNo ??
-    question?.topicId?.chapterNo ??
-    question?.topicId?.chapterNumber ??
-    null
-  );
+  return question?.chapterNo ?? question?.topicId?.chapterNo ?? null;
 }
 
 function getUnit(question) {
@@ -655,7 +650,7 @@ export function assemblePreboardFromPool(blueprintInput, approvedQuestions) {
 
 export async function createPreboardAssessment(blueprint) {
   const approvedQuestions = await Question.find({ status: "approved" })
-    .populate("topicId", "chapterNo chapterNumber chapter topic unit bloomsFocus")
+    .populate("topicId", "topicKey chapterNo chapter topic unit bloomsFocus")
     .lean();
 
   const assembled = assemblePreboardFromPool(blueprint, approvedQuestions);
@@ -691,7 +686,7 @@ export async function getPreboardAssessmentById(id) {
       path: "questionIds",
       populate: {
         path: "topicId",
-        select: "chapterNo chapterNumber chapter topic unit bloomsFocus",
+        select: "topicKey chapterNo chapter topic unit bloomsFocus",
       },
     })
     .lean();

@@ -29,3 +29,13 @@ export async function fetchPreboardAssessment(id) {
   const response = await apiClient.get(`/assessments/${id}`)
   return response.data
 }
+
+export async function fetchChapterTestPresets() {
+  const response = await apiClient.get('/assessments/chapter/presets')
+  return response.data
+}
+
+export async function generateChapterAssessmentApi(payload) {
+  const response = await apiClient.post('/assessments/chapter', payload)
+  return response.data
+}

@@ -1,6 +1,8 @@
 import { CBSE_MATH_STANDARD_BLUEPRINT } from "../config/cbseMathBlueprint.js";
+import { CHAPTER_TEST_PRESETS } from "../config/chapterTestPresets.js";
 import Question from "../models/Question.model.js";
 import Topic from "../models/Topic.model.js";
+import { createChapterAssessment } from "../services/assessment/chapterAssessment.service.js";
 import {
   createPreboardAssessment,
   getPreboardAssessmentById,
@@ -8,6 +10,7 @@ import {
 import { writeAudit } from "../services/audit/audit.service.js";
 import { generateRagQuestions } from "../services/llm/questionGenerator.service.js";
 import {
+  chapterAssessmentSchema,
   createQuestionSchema,
   formatZodError,
   generateQuestionsSchema,
@@ -28,7 +31,7 @@ function createHttpError(statusCode, message) {
 export async function listTopics(_req, res, next) {
   try {
     const topics = await Topic.find()
-      .sort({ chapterNo: 1, chapterNumber: 1, createdAt: 1 })
+      .sort({ chapterNo: 1, topicKey: 1, createdAt: 1 })
       .lean();
     res.json({ topics, total: topics.length });
   } catch (error) {
@@ -55,7 +58,7 @@ export async function listQuestions(req, res, next) {
     if (parsed.data.chapterNo) filter.chapterNo = parsed.data.chapterNo;
 
     const questions = await Question.find(filter)
-      .populate("topicId", "chapterNo chapterNumber chapter topic unit bloomsFocus")
+      .populate("topicId", "topicKey chapterNo chapter topic unit bloomsFocus")
       .sort({ createdAt: -1 })
       .lean();
 
@@ -79,8 +82,8 @@ export async function createQuestion(req, res, next) {
 
     const payload = {
       ...parsed.data,
-      chapterNo: parsed.data.chapterNo ?? topic.chapterNo ?? topic.chapterNumber,
-      unit: parsed.data.unit ?? topic.unit,
+      chapterNo: topic.chapterNo,
+      unit: topic.unit,
     };
 
     const quality = validateQuestionQuality(payload);
@@ -107,7 +110,7 @@ export async function approveQuestion(req, res, next) {
 
     const existing = await Question.findById(id).populate(
       "topicId",
-      "chapterNo chapterNumber chapter topic unit bloomsFocus",
+      "topicKey chapterNo chapter topic unit bloomsFocus",
     );
     if (!existing) {
       throw createHttpError(404, "Question not found.");
@@ -202,7 +205,7 @@ export async function updateQuestion(req, res, next) {
 
     const existing = await Question.findById(id).populate(
       "topicId",
-      "chapterNo chapterNumber chapter topic unit bloomsFocus",
+      "topicKey chapterNo chapter topic unit bloomsFocus",
     );
     if (!existing) {
       throw createHttpError(404, "Question not found.");
@@ -261,7 +264,7 @@ export async function rejectQuestion(req, res, next) {
       { status: "rejected", rejectionReason: parsed.data.reason },
       { new: true },
     )
-      .populate("topicId", "chapterNo chapterNumber chapter topic unit bloomsFocus")
+      .populate("topicId", "topicKey chapterNo chapter topic unit bloomsFocus")
       .lean();
 
     if (!existing) {
@@ -277,6 +280,24 @@ export async function rejectQuestion(req, res, next) {
     });
 
     res.json({ question: existing });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function listChapterTestPresets(_req, res) {
+  res.json({ presets: Object.values(CHAPTER_TEST_PRESETS) });
+}
+
+export async function generateChapterAssessment(req, res, next) {
+  try {
+    const parsed = chapterAssessmentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw createHttpError(400, formatZodError(parsed.error));
+    }
+
+    const result = await createChapterAssessment(parsed.data);
+    res.status(201).json(result);
   } catch (error) {
     next(error);
   }

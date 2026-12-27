@@ -21,6 +21,13 @@ export const BLOOM_LEVELS = [
 
 const topicSchema = new mongoose.Schema(
   {
+    topicKey: {
+      type: String,
+      required: true,
+      trim: true,
+      unique: true,
+      index: true,
+    },
     board: {
       type: String,
       required: true,
@@ -43,11 +50,8 @@ const topicSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 1,
-    },
-    chapterNumber: {
-      type: Number,
-      required: true,
-      min: 1,
+      max: 20,
+      index: true,
     },
     chapter: {
       type: String,
@@ -97,11 +101,14 @@ const topicSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-topicSchema.pre("validate", function syncChapterNumber() {
-  if (this.chapterNo != null && this.chapterNumber == null) {
-    this.chapterNumber = this.chapterNo;
-  } else if (this.chapterNumber != null && this.chapterNo == null) {
-    this.chapterNo = this.chapterNumber;
+topicSchema.pre("validate", function ensureTopicKey() {
+  if (!this.topicKey && this.chapterNo != null && this.topic) {
+    const slug = String(this.topic)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40);
+    this.topicKey = `ch${String(this.chapterNo).padStart(2, "0")}.${slug || "topic"}`;
   }
 });
 

@@ -8,6 +8,7 @@ import { CLASS_10_MATHS_CHAPTERS } from "../constants/ncertCatalog.js";
 import Chunk from "../models/Chunk.model.js";
 import Topic from "../models/Topic.model.js";
 import { embedDocumentsInBatches } from "../services/embedding.service.js";
+import { cosineSimilarity } from "../services/retrieval.service.js";
 import { chunkMarkdownDocument } from "./chunker.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -58,18 +59,98 @@ function parseCliArgs(argv) {
   return options;
 }
 
-function inferChapterNoFromFilename(filename) {
-  const match = filename.match(/chapter-(\d+)/i);
+export function inferChapterNoFromFilename(filename) {
+  const match = String(filename || "").match(/chapter-(\d+)/i);
   if (match) return Number(match[1]);
   return null;
 }
 
-function inferChapterNoFromMarkdown(markdown) {
-  const frontmatterMatch = markdown.match(/chapterNo\s*:\s*(\d+)/i);
+export function inferChapterNoFromMarkdown(markdown) {
+  const frontmatterMatch = String(markdown || "").match(/chapterNo\s*:\s*(\d+)/i);
   if (frontmatterMatch) return Number(frontmatterMatch[1]);
-  const h1Match = markdown.match(/^#\s+Chapter\s+(\d+)\b/im);
+  const h1Match = String(markdown || "").match(/^#\s+Chapter\s+(\d+)\b/im);
   if (h1Match) return Number(h1Match[1]);
   return null;
+}
+
+/**
+ * Resolves chapterNo strictly from filename or markdown header.
+ * Never falls back to a hardcoded default chapter; throws with filename on failure.
+ */
+export function resolveChapterNoOrThrow(fileInfo, rawMarkdown) {
+  const fromFile = fileInfo.chapterNo ?? inferChapterNoFromFilename(path.basename(fileInfo.filePath));
+  const fromMarkdown = inferChapterNoFromMarkdown(rawMarkdown);
+  const resolved = fromFile ?? fromMarkdown;
+  if (!Number.isInteger(resolved) || resolved < 1) {
+    throw new Error(
+      `Cannot determine chapterNo for file "${fileInfo.relativePath || fileInfo.filePath}". Name files "chapter-XX.md" or include "# Chapter X" / "chapterNo: X".`,
+    );
+  }
+  return resolved;
+}
+
+function tokenizeKeywords(text) {
+  return String(text || "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 4 && !["chapter", "section", "class", "maths", "using", "their", "given"].includes(w));
+}
+
+/**
+ * Maps a chunk to a Topic within its chapter:
+ * 1. Heading keyword match against topic title / topicKey slug first.
+ * 2. Fallback to embedding cosine similarity against topics' learningOutcome embeddings.
+ */
+export function matchChunkToTopic(chunk, chunkEmbedding, chapterTopics, topicOutcomeEmbeddings = []) {
+  if (!Array.isArray(chapterTopics) || chapterTopics.length === 0) {
+    return { topic: null, method: "unmapped", score: 0 };
+  }
+
+  // Stage 1: Heading keyword match
+  const headingLower = String(chunk.heading || "").toLowerCase();
+  const headingTokens = new Set(tokenizeKeywords(headingLower));
+
+  let bestKeywordTopic = null;
+  let bestKeywordScore = 0;
+  for (const t of chapterTopics) {
+    const topicTokens = tokenizeKeywords(`${t.topic} ${(t.topicKey || "").replace(/^ch\d+\./i, "")}`);
+    let matches = 0;
+    for (const kw of new Set(topicTokens)) {
+      if (headingTokens.has(kw) || headingLower.includes(kw)) {
+        matches += 1;
+      }
+    }
+    if (matches > bestKeywordScore) {
+      bestKeywordScore = matches;
+      bestKeywordTopic = t;
+    }
+  }
+
+  if (bestKeywordTopic && bestKeywordScore >= 1) {
+    return { topic: bestKeywordTopic, method: "heading-keyword", score: bestKeywordScore };
+  }
+
+  // Stage 2: Embedding similarity to topics' learningOutcome text
+  if (
+    Array.isArray(chunkEmbedding) &&
+    chunkEmbedding.length > 0 &&
+    topicOutcomeEmbeddings.length === chapterTopics.length
+  ) {
+    let bestEmbTopic = null;
+    let bestSim = -1;
+    for (let i = 0; i < chapterTopics.length; i += 1) {
+      const sim = cosineSimilarity(chunkEmbedding, topicOutcomeEmbeddings[i]);
+      if (sim > bestSim) {
+        bestSim = sim;
+        bestEmbTopic = chapterTopics[i];
+      }
+    }
+    if (bestEmbTopic && bestSim >= 0.35) {
+      return { topic: bestEmbTopic, method: "outcome-embedding", score: Number(bestSim.toFixed(4)) };
+    }
+  }
+
+  return { topic: null, method: "unmapped", score: 0 };
 }
 
 async function discoverMarkdownFiles({ chapter, sample }) {
@@ -90,7 +171,7 @@ async function discoverMarkdownFiles({ chapter, sample }) {
   }
 
   const files = entries
-    .filter((entry) => entry.isFile() && /^chapter-\d+\.md$/i.test(entry.name))
+    .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".md"))
     .map((entry) => ({
       filePath: path.join(NCERT_DATA_DIR, entry.name),
       relativePath: `data/ncert/${entry.name}`,
@@ -98,27 +179,15 @@ async function discoverMarkdownFiles({ chapter, sample }) {
       source: "ncert",
     }))
     .filter((item) => (chapter == null ? true : item.chapterNo === chapter))
-    .sort((a, b) => (a.chapterNo || 0) - (b.chapterNo || 0));
+    .sort((a, b) => (a.chapterNo || 999) - (b.chapterNo || 999));
 
   return files;
-}
-
-async function findTopicForChapter(chapterNo) {
-  if (chapterNo == null) return null;
-  const topic = await Topic.findOne({
-    subject: "Mathematics",
-    $or: [{ chapterNo }, { chapterNumber: chapterNo }],
-  })
-    .sort({ weightage: -1, createdAt: 1 })
-    .lean();
-  return topic || null;
 }
 
 async function ingestFile(fileInfo, { batchSize, dryRun }) {
   const rawMarkdown = await fs.readFile(fileInfo.filePath, "utf8");
   const fileName = path.basename(fileInfo.filePath);
-  const chapterNo =
-    fileInfo.chapterNo ?? inferChapterNoFromMarkdown(rawMarkdown) ?? 4;
+  const chapterNo = resolveChapterNoOrThrow(fileInfo, rawMarkdown);
 
   const { chapterTitle: parsedTitle, chunks } = chunkMarkdownDocument(rawMarkdown, {
     minWords: 200,
@@ -132,14 +201,20 @@ async function ingestFile(fileInfo, { batchSize, dryRun }) {
       fileName,
       chapterNo,
       chunksUpserted: 0,
+      unmappedChunks: 0,
       skipped: true,
       error: "No chunks extracted from markdown file.",
     };
   }
 
-  const topic = dryRun ? null : await findTopicForChapter(chapterNo);
+  const chapterTopics = dryRun
+    ? []
+    : await Topic.find({ subject: "Mathematics", chapterNo })
+        .sort({ topicKey: 1 })
+        .lean();
+
   const chapterName =
-    topic?.chapter ||
+    chapterTopics[0]?.chapter ||
     CHAPTER_MAP.get(chapterNo) ||
     parsedTitle.replace(/^Chapter\s+\d+\s*[:–-]?\s*/i, "").trim() ||
     `Chapter ${chapterNo}`;
@@ -150,6 +225,7 @@ async function ingestFile(fileInfo, { batchSize, dryRun }) {
       chapterNo,
       chapter: chapterName,
       chunksUpserted: chunks.length,
+      unmappedChunks: 0,
       dryRun: true,
     };
   }
@@ -166,19 +242,39 @@ async function ingestFile(fileInfo, { batchSize, dryRun }) {
     },
   );
 
+  // Embed topic learningOutcomes once per chapter for fallback topic mapping
+  let topicOutcomeEmbeddings = [];
+  if (chapterTopics.length > 0) {
+    topicOutcomeEmbeddings = await embedDocumentsInBatches(
+      chapterTopics.map((t) => ({
+        title: `${t.chapter} — ${t.topic}`,
+        text: `${t.topic}. ${t.learningOutcome}`,
+      })),
+      {
+        model: env.EMBEDDING_MODEL,
+        dim: env.EMBEDDING_DIM,
+        batchSize,
+      },
+    );
+  }
+
+  let unmappedChunks = 0;
   const bulkOps = chunks.map((chunk, idx) => {
+    const matched = matchChunkToTopic(chunk, embeddings[idx], chapterTopics, topicOutcomeEmbeddings);
+    if (!matched.topic) unmappedChunks += 1;
+
     const chunkKey = `${fileInfo.source}:ch${chapterNo}:${fileInfo.relativePath}:${idx}`;
     return {
       updateOne: {
         filter: { chunkKey },
         update: {
           $set: {
-            topicId: topic?._id || null,
+            topicId: matched.topic?._id || null,
+            topicKey: matched.topic?.topicKey || "",
             board: "CBSE",
             classLevel: "Class 10",
             subject: "Mathematics",
             chapterNo,
-            chapterNumber: chapterNo,
             chapter: chapterName,
             chapterTitle: chapterName,
             heading: chunk.heading,
@@ -195,6 +291,7 @@ async function ingestFile(fileInfo, { batchSize, dryRun }) {
             pageNumber: 1,
             chunkKey,
           },
+          $unset: { chapterNumber: "" },
         },
         upsert: true,
       },
@@ -203,7 +300,6 @@ async function ingestFile(fileInfo, { batchSize, dryRun }) {
 
   await Chunk.bulkWrite(bulkOps, { ordered: true });
 
-  // Remove any stale tail chunks from previous longer versions of this same file.
   await Chunk.deleteMany({
     source: fileInfo.source,
     relativePath: fileInfo.relativePath,
@@ -214,8 +310,8 @@ async function ingestFile(fileInfo, { batchSize, dryRun }) {
     fileName,
     chapterNo,
     chapter: chapterName,
-    topicLinked: Boolean(topic?._id),
     chunksUpserted: chunks.length,
+    unmappedChunks,
   };
 }
 
@@ -243,6 +339,7 @@ async function main() {
 
   const summaryByChapter = new Map();
   const failures = [];
+  let totalUnmapped = 0;
 
   for (const fileInfo of files) {
     try {
@@ -255,11 +352,14 @@ async function main() {
         chapterNo: result.chapterNo,
         chapter: result.chapter,
         chunks: 0,
+        unmapped: 0,
       };
       prev.chunks += result.chunksUpserted;
+      prev.unmapped += result.unmappedChunks;
+      totalUnmapped += result.unmappedChunks;
       summaryByChapter.set(result.chapterNo, prev);
       console.info(
-        `[ingest] Chapter ${result.chapterNo} (${result.chapter}): upserted ${result.chunksUpserted} chunk(s) from ${result.fileName}${result.topicLinked === false ? " [no matching Topic found]" : ""}`,
+        `[ingest] Chapter ${result.chapterNo} (${result.chapter}): upserted ${result.chunksUpserted} chunk(s) from ${result.fileName}${result.unmappedChunks > 0 ? ` [${result.unmappedChunks} unmapped]` : ""}`,
       );
     } catch (error) {
       failures.push({
@@ -274,10 +374,13 @@ async function main() {
   let totalChunks = 0;
   for (const row of [...summaryByChapter.values()].sort((a, b) => a.chapterNo - b.chapterNo)) {
     totalChunks += row.chunks;
-    console.info(`  Chapter ${String(row.chapterNo).padStart(2, "0")} (${row.chapter}): ${row.chunks} chunk(s)`);
+    console.info(
+      `  Chapter ${String(row.chapterNo).padStart(2, "0")} (${row.chapter}): ${row.chunks} chunk(s), unmapped=${row.unmapped}`,
+    );
   }
   console.info(`  Total chunks processed: ${totalChunks}`);
-  console.info(`  Failures: ${failures.length}`);
+  console.info(`  Total unmapped chunks:  ${totalUnmapped}`);
+  console.info(`  Failures:               ${failures.length}`);
   if (failures.length > 0) {
     for (const fail of failures) {
       console.error(`    - ${fail.file}: ${fail.reason}`);
@@ -286,13 +389,15 @@ async function main() {
   }
 }
 
-main()
-  .catch((error) => {
-    console.error(`[ingest] Fatal error: ${error.message}`);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    if (mongoose.connection.readyState !== 0) {
-      await mongoose.disconnect();
-    }
-  });
+if (import.meta.url === `file://${process.argv[1].replaceAll("\\", "/")}` || process.argv[1]?.endsWith("ingest.js")) {
+  main()
+    .catch((error) => {
+      console.error(`[ingest] Fatal error: ${error.message}`);
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      if (mongoose.connection.readyState !== 0) {
+        await mongoose.disconnect();
+      }
+    });
+}

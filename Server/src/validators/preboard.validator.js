@@ -173,6 +173,7 @@ export const preboardBlueprintSchema = z.object({
 export const generateQuestionsSchema = z
   .object({
     chapterNo: z.coerce.number().int().min(1).max(14),
+    topicId: objectIdString.optional(),
     type: z.enum(QUESTION_TYPES),
     marks: z.coerce.number().int().min(1).max(5),
     bloomLevel: z.enum(BLOOM_LEVELS).default("Apply"),
@@ -200,6 +201,14 @@ export const updateQuestionSchema = z.object({
 export const rejectQuestionSchema = z.object({
   reason: z.string().trim().max(500).optional().default("Rejected during teacher review."),
 });
+
+export const chapterAssessmentSchema = z
+  .object({
+    chapterNos: z.array(z.coerce.number().int().min(1).max(14)).min(1).max(14),
+    preset: z.enum(["quick-quiz", "unit-test", "multi-chapter", "full-syllabus"]),
+    title: z.string().trim().min(3).max(180).optional(),
+  })
+  .strict();
 
 export function validateObjectId(id) {
   return mongoose.Types.ObjectId.isValid(id);

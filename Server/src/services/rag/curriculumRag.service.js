@@ -162,7 +162,7 @@ export async function searchCurriculumChunks({
     if (relativePath) {
       filter.relativePath = relativePath.replaceAll("\\", "/");
     } else if (chapterNumber !== undefined && chapterNumber !== null && chapterNumber !== "") {
-      filter.chapterNumber = Number(chapterNumber);
+      filter.chapterNo = Number(chapterNumber);
     }
 
     const trimmedQuery = query.trim();
@@ -182,7 +182,7 @@ export async function searchCurriculumChunks({
     }
 
     const candidates = await Chunk.find(filter)
-      .sort({ chapterNumber: 1, chunkIndex: 1 })
+      .sort({ chapterNo: 1, chunkIndex: 1 })
       .limit(trimmedQuery ? 120 : maxResults)
       .lean();
 

@@ -5,22 +5,71 @@ import Topic from "../models/Topic.model.js";
 import { validateQuestionQuality } from "../validators/questionQuality.validator.js";
 import { CURRICULUM_TOPICS, SEED_QUESTIONS } from "./curriculum.js";
 
-async function auditExistingSeedQuestions() {
-  const existingSeeds = await Question.find({ source: "seed" }).lean();
+/**
+ * Picks the best-matching subtopic Topic document for a question within its chapter.
+ * Uses explicit topicKey first, then token overlap against topic + learningOutcome.
+ */
+export function resolveBestTopicForQuestion(question, topicsInChapter) {
+  if (!Array.isArray(topicsInChapter) || topicsInChapter.length === 0) return null;
+  if (question.topicKey) {
+    const exact = topicsInChapter.find((t) => t.topicKey === question.topicKey);
+    if (exact) return exact;
+  }
+
+  const haystack = [
+    question.stem,
+    question.text,
+    question.assertion,
+    question.reason,
+    question.caseStudy?.passage,
+    question.competencyTag,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  let best = topicsInChapter[0];
+  let bestScore = -1;
+  for (const t of topicsInChapter) {
+    const words = `${t.topic} ${t.learningOutcome}`
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 4);
+    let score = 0;
+    for (const w of new Set(words)) {
+      if (haystack.includes(w)) score += 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = t;
+    }
+  }
+  return best;
+}
+
+async function auditExistingSeedQuestions(topicsByChapter) {
+  const existingSeeds = await Question.find({ source: "seed" });
   const invalidExisting = [];
+  let migratedLinks = 0;
 
   for (const doc of existingSeeds) {
-    const quality = validateQuestionQuality(doc);
+    const chapterTopics = topicsByChapter.get(doc.chapterNo) || [];
+    const bestTopic = resolveBestTopicForQuestion(doc, chapterTopics);
+    let modified = false;
+
+    if (bestTopic && String(doc.topicId) !== String(bestTopic._id)) {
+      doc.topicId = bestTopic._id;
+      doc.chapterNo = bestTopic.chapterNo;
+      doc.unit = bestTopic.unit;
+      modified = true;
+      migratedLinks += 1;
+    }
+
+    const quality = validateQuestionQuality(doc.toObject());
     if (!quality.valid) {
-      await Question.updateOne(
-        { _id: doc._id },
-        {
-          $set: {
-            status: "invalid",
-            validationErrors: quality.errors,
-          },
-        },
-      );
+      doc.status = "invalid";
+      doc.validationErrors = quality.errors;
+      modified = true;
       invalidExisting.push({
         id: String(doc._id),
         chapterNo: doc.chapterNo ?? "?",
@@ -29,81 +78,79 @@ async function auditExistingSeedQuestions() {
         errors: quality.errors,
       });
     }
+
+    if (modified) {
+      await doc.save();
+    }
   }
 
-  return invalidExisting;
+  return { invalidExisting, migratedLinks };
 }
 
 async function seed() {
   await connectDB();
 
   let topicsCreated = 0;
-  let topicsExisting = 0;
-  const topicByChapter = new Map();
+  let topicsUpdated = 0;
+  const topicByKey = new Map();
+  const topicsByChapter = new Map();
 
   for (const item of CURRICULUM_TOPICS) {
-    const filter = {
-      board: "CBSE",
-      classLevel: "Class 10",
-      subject: "Mathematics",
-      chapterNo: item.chapterNo,
-      topic: item.topic,
-    };
+    const updated = await Topic.findOneAndUpdate(
+      { topicKey: item.topicKey },
+      {
+        $set: {
+          topicKey: item.topicKey,
+          board: "CBSE",
+          classLevel: "Class 10",
+          subject: "Mathematics",
+          chapterNo: item.chapterNo,
+          chapter: item.chapter,
+          topic: item.topic,
+          unit: item.unit,
+          learningOutcome: item.learningOutcome,
+          competencyTag: item.competencyTag,
+          weightage: item.weightage,
+          bloomsFocus: item.bloomsFocus,
+          ncertSourceFile: item.ncertSourceFile || "",
+        },
+        $unset: { chapterNumber: "" },
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
 
-    const existing = await Topic.findOne(filter);
-    if (existing) {
-      let changed = false;
-      if (!existing.unit) {
-        existing.unit = item.unit;
-        changed = true;
-      }
-      if (!existing.bloomsFocus) {
-        existing.bloomsFocus = item.bloomsFocus;
-        changed = true;
-      }
-      if (!existing.chapterNo) {
-        existing.chapterNo = item.chapterNo;
-        changed = true;
-      }
-      if (changed) await existing.save();
-      topicByChapter.set(item.chapterNo, existing);
-      topicsExisting += 1;
-    } else {
-      const created = await Topic.create({
-        board: "CBSE",
-        classLevel: "Class 10",
-        subject: "Mathematics",
-        chapterNo: item.chapterNo,
-        chapterNumber: item.chapterNo,
-        chapter: item.chapter,
-        topic: item.topic,
-        unit: item.unit,
-        learningOutcome: item.learningOutcome,
-        competencyTag: item.competencyTag,
-        weightage: item.weightage,
-        bloomsFocus: item.bloomsFocus,
-      });
-      topicByChapter.set(item.chapterNo, created);
+    if (updated.createdAt && updated.updatedAt && updated.createdAt.getTime() === updated.updatedAt.getTime()) {
       topicsCreated += 1;
+    } else {
+      topicsUpdated += 1;
     }
+
+    topicByKey.set(item.topicKey, updated);
+    if (!topicsByChapter.has(item.chapterNo)) {
+      topicsByChapter.set(item.chapterNo, []);
+    }
+    topicsByChapter.get(item.chapterNo).push(updated);
   }
 
-  // Audit any pre-existing seed questions in MongoDB and mark failing ones invalid.
-  const invalidExisting = await auditExistingSeedQuestions();
+  // Migrate and audit pre-existing seed questions in MongoDB
+  const { invalidExisting, migratedLinks } = await auditExistingSeedQuestions(topicsByChapter);
 
   let questionsCreated = 0;
   let questionsUpdated = 0;
   const invalidSeedItems = [];
 
   for (const q of SEED_QUESTIONS) {
-    const topic = topicByChapter.get(q.chapterNo);
+    const chapterTopics = topicsByChapter.get(q.chapterNo) || [];
+    const topic =
+      (q.topicKey && topicByKey.get(q.topicKey)) ||
+      resolveBestTopicForQuestion(q, chapterTopics);
     if (!topic) continue;
 
     const candidate = {
       ...q,
       topicId: topic._id,
-      chapterNo: q.chapterNo,
-      unit: q.unit || topic.unit,
+      chapterNo: topic.chapterNo,
+      unit: topic.unit,
       stem: q.stem || q.text,
       text: q.stem || q.text,
       answerKey: q.answerKey || q.answer,
@@ -115,21 +162,22 @@ async function seed() {
 
     if (!quality.valid) {
       invalidSeedItems.push({
-        chapterNo: q.chapterNo,
+        chapterNo: topic.chapterNo,
         type: q.type,
         preview: String(candidate.stem || "").slice(0, 70),
         errors: quality.errors,
       });
     }
 
-    const filter = {
-      topicId: topic._id,
+    const existing = await Question.findOne({
       source: "seed",
       stem: candidate.stem,
-    };
+    });
 
-    const existing = await Question.findOne(filter);
     if (existing) {
+      existing.topicId = topic._id;
+      existing.chapterNo = topic.chapterNo;
+      existing.unit = topic.unit;
       existing.type = candidate.type;
       existing.text = candidate.text;
       existing.options = candidate.options || [];
@@ -148,8 +196,6 @@ async function seed() {
       existing.bloomLevel = candidate.bloomLevel;
       existing.competencyTag = candidate.competencyTag;
       existing.difficulty = candidate.difficulty || "medium";
-      existing.chapterNo = candidate.chapterNo;
-      existing.unit = candidate.unit;
       existing.validationErrors = quality.errors;
       if (!quality.valid) {
         existing.status = "invalid";
@@ -180,8 +226,8 @@ async function seed() {
         bloomLevel: candidate.bloomLevel,
         competencyTag: candidate.competencyTag,
         difficulty: candidate.difficulty || "medium",
-        chapterNo: candidate.chapterNo,
-        unit: candidate.unit,
+        chapterNo: topic.chapterNo,
+        unit: topic.unit,
         status: nextStatus,
         source: "seed",
         validationErrors: quality.errors,
@@ -191,29 +237,35 @@ async function seed() {
   }
 
   console.info(
-    `Seed complete: Topics (${topicsCreated} created, ${topicsExisting} existing) | Questions (${questionsCreated} created, ${questionsUpdated} updated).`,
+    `Seed complete: Topics (${topicsCreated} created, ${topicsUpdated} updated, total=${topicByKey.size}) | Questions (${questionsCreated} created, ${questionsUpdated} updated, ${migratedLinks} migrated to subtopic topicKey).`,
   );
 
   if (invalidExisting.length > 0) {
     console.warn(`\nMarked ${invalidExisting.length} existing seed question(s) in DB as "invalid":`);
     for (const item of invalidExisting) {
-      console.warn(`  - [${item.id}] Ch.${item.chapterNo} (${item.type}): "${item.preview}..." -> ${item.errors.join("; ")}`);
+      console.warn(
+        `  - [${item.id}] Ch.${item.chapterNo} (${item.type}): "${item.preview}..." -> ${item.errors.join("; ")}`,
+      );
     }
   }
 
   if (invalidSeedItems.length > 0) {
     console.warn(`\nMarked ${invalidSeedItems.length} SEED_QUESTIONS item(s) as "invalid":`);
     for (const item of invalidSeedItems) {
-      console.warn(`  - Ch.${item.chapterNo} (${item.type}): "${item.preview}..." -> ${item.errors.join("; ")}`);
+      console.warn(
+        `  - Ch.${item.chapterNo} (${item.type}): "${item.preview}..." -> ${item.errors.join("; ")}`,
+      );
     }
   }
 }
 
-seed()
-  .catch((error) => {
-    console.error("Seed failed:", error);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await mongoose.disconnect().catch(() => {});
-  });
+if (import.meta.url === `file://${process.argv[1].replaceAll("\\", "/")}` || process.argv[1]?.endsWith("seed.js")) {
+  seed()
+    .catch((error) => {
+      console.error("Seed failed:", error);
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await mongoose.disconnect().catch(() => {});
+    });
+}

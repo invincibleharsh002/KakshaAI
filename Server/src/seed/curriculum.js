@@ -1,171 +1,471 @@
 /**
- * CBSE Class X Mathematics (Standard) — Editable Curriculum & Sample Seed Bank
+ * CBSE Class X Mathematics (Standard) — Editable Subtopic Curriculum & Sample Seed Bank
  *
  * IMPORTANT VERIFICATION NOTE:
- * Chapters, units, learning outcomes, and marks/weightages in this file MUST be
- * verified against the current NCERT Class X Mathematics textbook and the latest
- * CBSE Class X Mathematics (Standard) syllabus before classroom or exam use.
+ * Subtopic titles, section headings, chapter numbers, units, learning outcomes, and
+ * marks/weightages in this file MUST be verified against the current rationalized
+ * NCERT Class X Mathematics textbook and the latest CBSE Class X Mathematics (Standard)
+ * syllabus before classroom or exam use.
+ *
+ * Each chapter (1..14) is expanded into 3-4 subtopic Topic rows identified by a unique
+ * `topicKey` (e.g., "ch04.discriminant"). Chapter-level fields (chapterNo, chapter, unit,
+ * weightage) are kept identical across all rows belonging to the same chapter.
  *
  * All sample questions below are short, original items created with status "draft"
  * and source "seed" for teacher review. None are copied from NCERT or board papers.
  */
 
-export const CURRICULUM_TOPICS = [
+const CHAPTER_SUBTOPIC_DEFS = [
   {
     chapterNo: 1,
     chapter: "Real Numbers",
-    topic: "Fundamental Theorem of Arithmetic & Irrationality",
     unit: "Number Systems",
-    learningOutcome:
-      "Use prime factorisation to compute HCF/LCM and justify irrationality of surd expressions.",
-    competencyTag: "Conceptual Understanding",
     weightage: 6,
-    bloomsFocus: "Understand",
+    ncertSourceFile: "jemh101.pdf",
+    subtopics: [
+      {
+        topicKey: "ch01.fundamental-theorem",
+        topic: "Fundamental Theorem of Arithmetic",
+        learningOutcome: "Express composite numbers uniquely as products of prime factors.",
+        competencyTag: "Conceptual Understanding",
+        bloomsFocus: "Understand",
+      },
+      {
+        topicKey: "ch01.hcf-lcm-primes",
+        topic: "HCF and LCM by Prime Factorisation",
+        learningOutcome: "Compute HCF and LCM using prime factorisation and apply HCF × LCM = product of two numbers.",
+        competencyTag: "Procedural Fluency",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch01.irrationality-proofs",
+        topic: "Revisiting Irrational Numbers",
+        learningOutcome: "Prove irrationality of surds such as sqrt(2), sqrt(3), sqrt(5), and their linear combinations by contradiction.",
+        competencyTag: "Reasoning & Proof",
+        bloomsFocus: "Analyze",
+      },
+    ],
   },
   {
     chapterNo: 2,
     chapter: "Polynomials",
-    topic: "Zeroes and Coefficient Relationships of Quadratics",
     unit: "Algebra",
-    learningOutcome:
-      "Interpret zeroes geometrically and relate sum and product of zeroes to quadratic coefficients.",
-    competencyTag: "Procedural Fluency",
     weightage: 4,
-    bloomsFocus: "Apply",
+    ncertSourceFile: "jemh102.pdf",
+    subtopics: [
+      {
+        topicKey: "ch02.geometrical-zeroes",
+        topic: "Geometrical Meaning of the Zeroes of a Polynomial",
+        learningOutcome: "Determine the number and values of zeroes of y = p(x) from its graph.",
+        competencyTag: "Conceptual Understanding",
+        bloomsFocus: "Understand",
+      },
+      {
+        topicKey: "ch02.zeroes-coefficients",
+        topic: "Relationship between Zeroes and Coefficients of a Quadratic",
+        learningOutcome: "Relate sum and product of zeroes to coefficients a, b, c of a quadratic polynomial.",
+        competencyTag: "Procedural Fluency",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch02.forming-quadratics",
+        topic: "Forming Quadratic Polynomials from Given Zeroes",
+        learningOutcome: "Construct quadratic polynomials from given zeroes or symmetric expressions of zeroes.",
+        competencyTag: "Problem Solving",
+        bloomsFocus: "Apply",
+      },
+    ],
   },
   {
     chapterNo: 3,
     chapter: "Pair of Linear Equations in Two Variables",
-    topic: "Consistency Conditions and Algebraic Solutions",
     unit: "Algebra",
-    learningOutcome:
-      "Determine consistency from coefficient ratios and solve linear pairs using substitution or elimination.",
-    competencyTag: "Problem Solving",
     weightage: 5,
-    bloomsFocus: "Apply",
+    ncertSourceFile: "jemh103.pdf",
+    subtopics: [
+      {
+        topicKey: "ch03.graphical-consistency",
+        topic: "Graphical Method and Consistency Conditions",
+        learningOutcome: "Classify linear systems as intersecting, parallel, or coincident using coefficient ratios a1/a2, b1/b2, c1/c2.",
+        competencyTag: "Conceptual Understanding",
+        bloomsFocus: "Understand",
+      },
+      {
+        topicKey: "ch03.substitution-method",
+        topic: "Algebraic Solution by Substitution Method",
+        learningOutcome: "Solve pairs of linear equations in two variables by expressing one variable in terms of the other.",
+        competencyTag: "Procedural Fluency",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch03.elimination-method",
+        topic: "Algebraic Solution by Elimination Method",
+        learningOutcome: "Eliminate one variable by equalising coefficients to solve linear pairs accurately.",
+        competencyTag: "Procedural Fluency",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch03.word-problems",
+        topic: "Applied Word Problems on Linear Pairs",
+        learningOutcome: "Formulate and solve real-world problems involving ages, two-digit numbers, fares, and geometry.",
+        competencyTag: "Real-World Application",
+        bloomsFocus: "Analyze",
+      },
+    ],
   },
   {
     chapterNo: 4,
     chapter: "Quadratic Equations",
-    topic: "Quadratic Formula and Nature of Roots",
     unit: "Algebra",
-    learningOutcome:
-      "Solve quadratic equations and classify roots using the discriminant b^2 - 4ac.",
-    competencyTag: "Problem Solving",
     weightage: 6,
-    bloomsFocus: "Analyze",
+    ncertSourceFile: "jemh104.pdf",
+    subtopics: [
+      {
+        topicKey: "ch04.factorisation",
+        topic: "Solution of a Quadratic Equation by Factorisation",
+        learningOutcome: "Solve standard quadratic equations ax^2 + bx + c = 0 by splitting the middle term.",
+        competencyTag: "Procedural Fluency",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch04.quadratic-formula",
+        topic: "Solution Using the Quadratic Formula",
+        learningOutcome: "Apply the quadratic formula to determine rational and irrational roots.",
+        competencyTag: "Procedural Fluency",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch04.discriminant",
+        topic: "Discriminant and Nature of Roots",
+        learningOutcome: "Use D = b^2 - 4ac to classify distinct real, equal real, or non-real roots and find unknown parameters.",
+        competencyTag: "Conceptual Understanding",
+        bloomsFocus: "Understand",
+      },
+      {
+        topicKey: "ch04.word-problems",
+        topic: "Situational Word Problems on Quadratic Equations",
+        learningOutcome: "Model area, speed-time, and numerical contexts as quadratic equations and interpret valid roots.",
+        competencyTag: "Real-World Application",
+        bloomsFocus: "Analyze",
+      },
+    ],
   },
   {
     chapterNo: 5,
     chapter: "Arithmetic Progressions",
-    topic: "nth Term and Sum of First n Terms",
     unit: "Algebra",
-    learningOutcome:
-      "Model equal-step sequences and compute general terms and finite sums in applied contexts.",
-    competencyTag: "Real-World Application",
     weightage: 5,
-    bloomsFocus: "Apply",
+    ncertSourceFile: "jemh105.pdf",
+    subtopics: [
+      {
+        topicKey: "ch05.ap-basics",
+        topic: "Arithmetic Progressions and Common Difference",
+        learningOutcome: "Identify arithmetic progressions and determine first term a and common difference d.",
+        competencyTag: "Conceptual Understanding",
+        bloomsFocus: "Understand",
+      },
+      {
+        topicKey: "ch05.nth-term",
+        topic: "nth Term of an AP",
+        learningOutcome: "Apply a_n = a + (n - 1)d to compute terms, term indices, and finite sequence counts.",
+        competencyTag: "Procedural Fluency",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch05.sum-n-terms",
+        topic: "Sum of First n Terms of an AP",
+        learningOutcome: "Compute finite sums S_n and solve applied growth, savings, or seating problems.",
+        competencyTag: "Real-World Application",
+        bloomsFocus: "Apply",
+      },
+    ],
   },
   {
     chapterNo: 6,
     chapter: "Triangles",
-    topic: "Basic Proportionality Theorem and Similarity Criteria",
     unit: "Geometry",
-    learningOutcome:
-      "Apply Thales' theorem and AA/SAS/SSS similarity criteria to establish proportional side relations.",
-    competencyTag: "Reasoning & Proof",
     weightage: 8,
-    bloomsFocus: "Analyze",
+    ncertSourceFile: "jemh106.pdf",
+    subtopics: [
+      {
+        topicKey: "ch06.similar-figures",
+        topic: "Similar Figures and Similarity of Triangles",
+        learningOutcome: "Distinguish similarity from congruence and state proportional side and equal angle conditions.",
+        competencyTag: "Conceptual Understanding",
+        bloomsFocus: "Understand",
+      },
+      {
+        topicKey: "ch06.bpt-thales",
+        topic: "Basic Proportionality Theorem (Thales' Theorem) and Converse",
+        learningOutcome: "State, prove, and apply BPT and its converse to parallel line segments in triangles.",
+        competencyTag: "Reasoning & Proof",
+        bloomsFocus: "Analyze",
+      },
+      {
+        topicKey: "ch06.similarity-criteria",
+        topic: "Criteria for Similarity of Triangles (AA, SAS, SSS)",
+        learningOutcome: "Prove triangle similarity using AA, SAS, and SSS criteria and compute unknown lengths.",
+        competencyTag: "Reasoning & Proof",
+        bloomsFocus: "Analyze",
+      },
+    ],
   },
   {
     chapterNo: 7,
     chapter: "Coordinate Geometry",
-    topic: "Distance Formula and Internal Section Formula",
     unit: "Coordinate Geometry",
-    learningOutcome:
-      "Compute distances and internal division points on the Cartesian plane.",
-    competencyTag: "Procedural Fluency",
     weightage: 6,
-    bloomsFocus: "Apply",
+    ncertSourceFile: "jemh107.pdf",
+    subtopics: [
+      {
+        topicKey: "ch07.distance-formula",
+        topic: "Distance Formula and Geometric Classification",
+        learningOutcome: "Compute distances on the Cartesian plane and classify triangles, quadrilaterals, or collinear points.",
+        competencyTag: "Procedural Fluency",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch07.section-formula",
+        topic: "Internal Section Formula",
+        learningOutcome: "Find coordinates of points dividing a line segment internally in a given ratio m:n.",
+        competencyTag: "Procedural Fluency",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch07.midpoint-ratios",
+        topic: "Midpoint Formula and Finding Division Ratios",
+        learningOutcome: "Use midpoint properties and solve for unknown ratios or vertices of parallelograms.",
+        competencyTag: "Problem Solving",
+        bloomsFocus: "Analyze",
+      },
+    ],
   },
   {
     chapterNo: 8,
     chapter: "Introduction to Trigonometry",
-    topic: "Trigonometric Ratios, Standard Angles, and Identities",
     unit: "Trigonometry",
-    learningOutcome:
-      "Evaluate trigonometric ratios for standard acute angles and verify Pythagorean identities.",
-    competencyTag: "Reasoning & Proof",
     weightage: 7,
-    bloomsFocus: "Understand",
+    ncertSourceFile: "jemh108.pdf",
+    subtopics: [
+      {
+        topicKey: "ch08.trig-ratios",
+        topic: "Trigonometric Ratios of Acute Angles",
+        learningOutcome: "Evaluate sin, cos, tan, cosec, sec, and cot ratios in right-angled triangles.",
+        competencyTag: "Procedural Fluency",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch08.standard-angles",
+        topic: "Trigonometric Ratios of Specific Angles (0°, 30°, 45°, 60°, 90°)",
+        learningOutcome: "Evaluate numeric expressions and solve angle equations involving standard trigonometric values.",
+        competencyTag: "Procedural Fluency",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch08.trig-identities",
+        topic: "Trigonometric Identities",
+        learningOutcome: "Prove and simplify trigonometric identities using sin^2 A + cos^2 A = 1 and derived forms.",
+        competencyTag: "Reasoning & Proof",
+        bloomsFocus: "Analyze",
+      },
+    ],
   },
   {
     chapterNo: 9,
     chapter: "Some Applications of Trigonometry",
-    topic: "Heights and Distances Using Angles of Elevation and Depression",
     unit: "Trigonometry",
-    learningOutcome:
-      "Form right-triangle models for elevation and depression problems to find unknown heights or distances.",
-    competencyTag: "Real-World Application",
     weightage: 5,
-    bloomsFocus: "Apply",
+    ncertSourceFile: "jemh109.pdf",
+    subtopics: [
+      {
+        topicKey: "ch09.angle-elevation",
+        topic: "Heights and Distances Using Angle of Elevation",
+        learningOutcome: "Model single-triangle elevation situations to find heights of poles, towers, and buildings.",
+        competencyTag: "Real-World Application",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch09.angle-depression",
+        topic: "Heights and Distances Using Angle of Depression",
+        learningOutcome: "Use alternate interior angles to solve depression problems from cliffs, towers, or lighthouses.",
+        competencyTag: "Real-World Application",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch09.two-triangle-problems",
+        topic: "Two-Position Observation Problems",
+        learningOutcome: "Form and solve coupled right-triangle equations from two observation positions.",
+        competencyTag: "Real-World Application",
+        bloomsFocus: "Analyze",
+      },
+    ],
   },
   {
     chapterNo: 10,
     chapter: "Circles",
-    topic: "Tangents to a Circle from an External Point",
     unit: "Geometry",
-    learningOutcome:
-      "Use radius-tangent perpendicularity and equal external tangent lengths in geometric proofs.",
-    competencyTag: "Reasoning & Proof",
     weightage: 7,
-    bloomsFocus: "Evaluate",
+    ncertSourceFile: "jemh110.pdf",
+    subtopics: [
+      {
+        topicKey: "ch10.radius-tangent",
+        topic: "Tangent to a Circle and Radius Perpendicularity",
+        learningOutcome: "Apply the theorem that a tangent is perpendicular to the radius at the point of contact.",
+        competencyTag: "Conceptual Understanding",
+        bloomsFocus: "Understand",
+      },
+      {
+        topicKey: "ch10.equal-tangents",
+        topic: "Number of Tangents from an External Point",
+        learningOutcome: "Prove and apply equality of tangent segments drawn from an external point to a circle.",
+        competencyTag: "Reasoning & Proof",
+        bloomsFocus: "Evaluate",
+      },
+      {
+        topicKey: "ch10.tangent-applications",
+        topic: "Geometric Applications of Tangents and Circumscribed Polygons",
+        learningOutcome: "Solve perimeter, angle, and chord problems involving tangents and circumscribed quadrilaterals.",
+        competencyTag: "Problem Solving",
+        bloomsFocus: "Apply",
+      },
+    ],
   },
   {
     chapterNo: 11,
     chapter: "Areas Related to Circles",
-    topic: "Areas of Sectors and Segments of a Circle",
     unit: "Mensuration",
-    learningOutcome:
-      "Calculate arc lengths, sector areas, and segment areas for given central angles.",
-    competencyTag: "Procedural Fluency",
     weightage: 5,
-    bloomsFocus: "Apply",
+    ncertSourceFile: "jemh112.pdf",
+    subtopics: [
+      {
+        topicKey: "ch11.arc-length",
+        topic: "Length of an Arc of a Sector",
+        learningOutcome: "Compute arc length and relate arc length l to sector area (1/2)lr.",
+        competencyTag: "Conceptual Understanding",
+        bloomsFocus: "Remember",
+      },
+      {
+        topicKey: "ch11.sector-area",
+        topic: "Areas of Minor and Major Sectors",
+        learningOutcome: "Calculate minor and major sector areas for central angles using pi = 22/7 or 3.14.",
+        competencyTag: "Procedural Fluency",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch11.segment-area",
+        topic: "Areas of Minor and Major Segments",
+        learningOutcome: "Determine segment areas by subtracting or adding triangle areas to circular sectors.",
+        competencyTag: "Problem Solving",
+        bloomsFocus: "Analyze",
+      },
+    ],
   },
   {
     chapterNo: 12,
     chapter: "Surface Areas and Volumes",
-    topic: "Combinations of Basic Solid Shapes",
     unit: "Mensuration",
-    learningOutcome:
-      "Determine total surface area and volume of composite solids formed from cones, cylinders, spheres, and cuboids.",
-    competencyTag: "Real-World Application",
     weightage: 5,
-    bloomsFocus: "Analyze",
+    ncertSourceFile: "jemh113.pdf",
+    subtopics: [
+      {
+        topicKey: "ch12.combined-surface-area",
+        topic: "Surface Area of a Combination of Solids",
+        learningOutcome: "Compute exposed surface areas of composite solids formed from cones, cylinders, spheres, and cuboids.",
+        competencyTag: "Real-World Application",
+        bloomsFocus: "Analyze",
+      },
+      {
+        topicKey: "ch12.combined-volume",
+        topic: "Volume of a Combination of Solids",
+        learningOutcome: "Calculate capacities and volumes of composite solid shapes in practical contexts.",
+        competencyTag: "Real-World Application",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch12.hollow-cavities",
+        topic: "Solids with Conical or Hemispherical Cavities",
+        learningOutcome: "Determine remaining volume and total surface area when cavities are hollowed out of solids.",
+        competencyTag: "Problem Solving",
+        bloomsFocus: "Analyze",
+      },
+    ],
   },
   {
     chapterNo: 13,
     chapter: "Statistics",
-    topic: "Mean, Median, and Mode of Grouped Data",
     unit: "Statistics & Probability",
-    learningOutcome:
-      "Compute central tendency measures for grouped frequency distributions and interpret class intervals.",
-    competencyTag: "Procedural Fluency",
     weightage: 6,
-    bloomsFocus: "Apply",
+    ncertSourceFile: "jemh114.pdf",
+    subtopics: [
+      {
+        topicKey: "ch13.mean-grouped",
+        topic: "Mean of Grouped Data",
+        learningOutcome: "Compute the mean of grouped frequency distributions using direct, assumed-mean, or step-deviation methods.",
+        competencyTag: "Procedural Fluency",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch13.mode-grouped",
+        topic: "Mode of Grouped Data",
+        learningOutcome: "Identify the modal class and apply the grouped mode formula accurately.",
+        competencyTag: "Procedural Fluency",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch13.median-empirical",
+        topic: "Median of Grouped Data and Empirical Relationship",
+        learningOutcome: "Compute grouped median using cumulative frequencies and apply Mode = 3 Median - 2 Mean.",
+        competencyTag: "Problem Solving",
+        bloomsFocus: "Apply",
+      },
+    ],
   },
   {
     chapterNo: 14,
     chapter: "Probability",
-    topic: "Classical Probability of Simple Events",
     unit: "Statistics & Probability",
-    learningOutcome:
-      "Calculate probabilities of elementary and complementary events using equally likely outcomes.",
-    competencyTag: "Conceptual Understanding",
     weightage: 5,
-    bloomsFocus: "Understand",
+    ncertSourceFile: "jemh115.pdf",
+    subtopics: [
+      {
+        topicKey: "ch14.classical-complementary",
+        topic: "Theoretical Probability and Complementary Events",
+        learningOutcome: "Compute P(E) and P(not E) = 1 - P(E) for equally likely elementary events.",
+        competencyTag: "Conceptual Understanding",
+        bloomsFocus: "Understand",
+      },
+      {
+        topicKey: "ch14.coins-dice",
+        topic: "Probability with Coins and Dice",
+        learningOutcome: "Enumerate sample spaces for tossed coins and rolled dice to evaluate compound event probabilities.",
+        competencyTag: "Problem Solving",
+        bloomsFocus: "Apply",
+      },
+      {
+        topicKey: "ch14.cards-balls",
+        topic: "Probability with Playing Cards and Drawn Objects",
+        learningOutcome: "Calculate probabilities for standard 52-card decks, coloured tokens, and number draws.",
+        competencyTag: "Real-World Application",
+        bloomsFocus: "Apply",
+      },
+    ],
   },
 ];
+
+export const CURRICULUM_TOPICS = CHAPTER_SUBTOPIC_DEFS.flatMap((chapterDef) =>
+  chapterDef.subtopics.map((sub) => ({
+    topicKey: sub.topicKey,
+    chapterNo: chapterDef.chapterNo,
+    chapter: chapterDef.chapter,
+    unit: chapterDef.unit,
+    weightage: chapterDef.weightage,
+    ncertSourceFile: chapterDef.ncertSourceFile,
+    topic: sub.topic,
+    learningOutcome: sub.learningOutcome,
+    competencyTag: sub.competencyTag,
+    bloomsFocus: sub.bloomsFocus,
+  })),
+);
 
 /**
  * 2-3 short original sample questions per chapter (status: "draft", source: "seed").

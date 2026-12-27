@@ -31,6 +31,7 @@ const envSchema = z.object({
   EMBEDDING_DIM: z.coerce.number().int().min(128).max(3072).default(768),
   VECTOR_INDEX_NAME: z.string().trim().min(1).default("chunk_embedding_index"),
   DUPLICATE_SIMILARITY_THRESHOLD: z.coerce.number().min(0.5).max(0.999).default(0.9),
+  CHAPTER_CONSISTENCY_THRESHOLD: z.coerce.number().min(0.2).max(0.99).default(0.55),
   PYQ_MAX_UPLOAD_BYTES: z.coerce
     .number()
     .int()

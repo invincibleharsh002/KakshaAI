@@ -29,7 +29,8 @@ function formatChunkResult(doc, score) {
   return {
     id: String(doc._id),
     topicId: doc.topicId ? String(doc.topicId) : null,
-    chapterNo: doc.chapterNo ?? doc.chapterNumber ?? null,
+    topicKey: doc.topicKey || "",
+    chapterNo: doc.chapterNo ?? null,
     chapter: doc.chapter || doc.chapterTitle || "",
     heading: doc.heading || "",
     text: doc.text || doc.content || "",
@@ -39,13 +40,14 @@ function formatChunkResult(doc, score) {
   };
 }
 
-async function tryAtlasVectorSearch(queryVector, { chapterNo, topK }) {
+async function tryAtlasVectorSearch(queryVector, { chapterNo, topK, excludeIds }) {
+  const fetchLimit = excludeIds.size > 0 ? Math.min(topK + excludeIds.size + 5, 40) : topK;
   const vectorSearchStage = {
     index: env.VECTOR_INDEX_NAME,
     path: "embedding",
     queryVector,
-    numCandidates: Math.max(topK * 10, 50),
-    limit: topK,
+    numCandidates: Math.max(fetchLimit * 10, 50),
+    limit: fetchLimit,
   };
 
   if (chapterNo != null) {
@@ -57,8 +59,8 @@ async function tryAtlasVectorSearch(queryVector, { chapterNo, topK }) {
     {
       $project: {
         topicId: 1,
+        topicKey: 1,
         chapterNo: 1,
-        chapterNumber: 1,
         chapter: 1,
         chapterTitle: 1,
         heading: 1,
@@ -72,28 +74,27 @@ async function tryAtlasVectorSearch(queryVector, { chapterNo, topK }) {
   ];
 
   const rows = await Chunk.aggregate(pipeline);
-  return rows.map((row) => formatChunkResult(row, row.score));
+  return rows
+    .filter((row) => !excludeIds.has(String(row._id)))
+    .slice(0, topK)
+    .map((row) => formatChunkResult(row, row.score));
 }
 
-async function searchWithInNodeCosine(queryVector, { chapterNo, topK }) {
+async function searchWithInNodeCosine(queryVector, { chapterNo, topK, excludeIds }) {
   const filter = {
     embedding: { $exists: true, $type: "array", $ne: [] },
   };
   if (chapterNo != null) {
-    filter.$or = [
-      { chapterNo: Number(chapterNo) },
-      { chapterNumber: Number(chapterNo) },
-    ];
+    filter.chapterNo = Number(chapterNo);
   }
 
   const candidates = await Chunk.find(filter)
-    .select(
-      "topicId chapterNo chapterNumber chapter chapterTitle heading text content tokenCount source embedding",
-    )
+    .select("topicId topicKey chapterNo chapter chapterTitle heading text content tokenCount source embedding")
     .lean();
 
   const scored = [];
   for (const doc of candidates) {
+    if (excludeIds.has(String(doc._id))) continue;
     if (!Array.isArray(doc.embedding) || doc.embedding.length !== queryVector.length) {
       continue;
     }
@@ -106,26 +107,21 @@ async function searchWithInNodeCosine(queryVector, { chapterNo, topK }) {
 }
 
 /**
- * Embeds a query and retrieves the top-K matching NCERT chunks.
- * Tries MongoDB Atlas $vectorSearch first, falling back to in-Node cosine similarity
- * whenever the Atlas vector index is unavailable.
+ * Searches the corpus using a precomputed embedding vector (used by chapter-consistency validator).
  */
-export async function search(query, { chapterNo, topK = 5 } = {}) {
+export async function searchByVector(queryVector, { chapterNo = null, topK = 5, excludeIds = [] } = {}) {
   const normalizedTopK = Math.min(Math.max(Number(topK) || 5, 1), 20);
   const normalizedChapterNo =
     chapterNo !== undefined && chapterNo !== null && chapterNo !== ""
       ? Number(chapterNo)
       : null;
-
-  const queryVector = await embedQuery(query, {
-    model: env.EMBEDDING_MODEL,
-    dim: env.EMBEDDING_DIM,
-  });
+  const excludeSet = new Set((excludeIds || []).map(String));
 
   try {
     const atlasResults = await tryAtlasVectorSearch(queryVector, {
       chapterNo: normalizedChapterNo,
       topK: normalizedTopK,
+      excludeIds: excludeSet,
     });
 
     if (atlasResults.length > 0) {
@@ -138,18 +134,9 @@ export async function search(query, { chapterNo, topK = 5 } = {}) {
       };
     }
 
-    // If $vectorSearch returned 0 rows, check whether embedded chunks actually exist
-    // (Atlas returns 0 rows without throwing when the vector index hasn't been created yet).
     const existsFilter = {
       embedding: { $exists: true, $type: "array", $ne: [] },
-      ...(normalizedChapterNo != null
-        ? {
-            $or: [
-              { chapterNo: normalizedChapterNo },
-              { chapterNumber: normalizedChapterNo },
-            ],
-          }
-        : {}),
+      ...(normalizedChapterNo != null ? { chapterNo: normalizedChapterNo } : {}),
     };
     const hasEmbeddedChunks = await Chunk.exists(existsFilter);
     if (!hasEmbeddedChunks) {
@@ -163,7 +150,7 @@ export async function search(query, { chapterNo, topK = 5 } = {}) {
     }
 
     console.info(
-      `[retrieval] Atlas $vectorSearch returned 0 hits while embedded chunks exist; falling back to in-node-cosine.`,
+      "[retrieval] Atlas $vectorSearch returned 0 hits while embedded chunks exist; falling back to in-node-cosine.",
     );
   } catch (error) {
     console.info(
@@ -174,13 +161,24 @@ export async function search(query, { chapterNo, topK = 5 } = {}) {
   const fallbackResults = await searchWithInNodeCosine(queryVector, {
     chapterNo: normalizedChapterNo,
     topK: normalizedTopK,
+    excludeIds: excludeSet,
   });
-  console.info(
-    `[retrieval] Path: in-node-cosine (hits=${fallbackResults.length})`,
-  );
+  console.info(`[retrieval] Path: in-node-cosine (hits=${fallbackResults.length})`);
 
   return {
     results: fallbackResults,
     retrievalPath: "in-node-cosine",
   };
+}
+
+/**
+ * Embeds a query and retrieves the top-K matching NCERT chunks.
+ */
+export async function search(query, { chapterNo, topK = 5, excludeIds = [] } = {}) {
+  const queryVector = await embedQuery(query, {
+    model: env.EMBEDDING_MODEL,
+    dim: env.EMBEDDING_DIM,
+  });
+
+  return searchByVector(queryVector, { chapterNo, topK, excludeIds });
 }

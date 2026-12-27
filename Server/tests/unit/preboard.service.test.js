@@ -35,13 +35,19 @@ test("CBSE_MATH_STANDARD_BLUEPRINT matches official 80-mark 38-question pattern 
   assert.equal(unitSum, 80);
 });
 
-test("curriculum seed covers all 14 chapters and every upgraded seed question passes quality gate", () => {
-  assert.equal(CURRICULUM_TOPICS.length, 14);
-  for (const topic of CURRICULUM_TOPICS) {
-    const count = SEED_QUESTIONS.filter((q) => q.chapterNo === topic.chapterNo).length;
+test("curriculum seed covers all 14 chapters with 3-6 subtopics each and every upgraded seed question passes quality gate", () => {
+  const uniqueChapters = [...new Set(CURRICULUM_TOPICS.map((t) => t.chapterNo))];
+  assert.equal(uniqueChapters.length, 14);
+  for (const chNo of uniqueChapters) {
+    const subtopics = CURRICULUM_TOPICS.filter((t) => t.chapterNo === chNo);
+    assert.ok(
+      subtopics.length >= 3 && subtopics.length <= 6,
+      `Expected 3-6 subtopics for chapter ${chNo}, got ${subtopics.length}`,
+    );
+    const count = SEED_QUESTIONS.filter((q) => q.chapterNo === chNo).length;
     assert.ok(
       count >= 2 && count <= 3,
-      `Expected 2-3 seed questions for chapter ${topic.chapterNo} (${topic.chapter}), got ${count}`,
+      `Expected 2-3 seed questions for chapter ${chNo}, got ${count}`,
     );
   }
   for (const q of SEED_QUESTIONS) {

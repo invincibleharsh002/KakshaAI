@@ -3,10 +3,12 @@ import rateLimit from "express-rate-limit";
 import {
   approveQuestion,
   createQuestion,
+  generateChapterAssessment,
   generatePreboardPaper,
   generateQuestions,
   getDefaultPreboardBlueprint,
   getPreboardAssessment,
+  listChapterTestPresets,
   listQuestions,
   listTopics,
   rejectQuestion,
@@ -37,6 +39,8 @@ router.patch("/questions/:id/reject", requireDb, rejectQuestion);
 
 router.get("/assessments/preboard/default-blueprint", getDefaultPreboardBlueprint);
 router.post("/assessments/preboard", requireDb, generatePreboardPaper);
+router.get("/assessments/chapter/presets", listChapterTestPresets);
+router.post("/assessments/chapter", requireDb, generateChapterAssessment);
 router.get("/assessments/:id", requireDb, getPreboardAssessment);
 
 export default router;

@@ -6,14 +6,30 @@ import Topic from "../../models/Topic.model.js";
 import { buildQuestionPrompt, PROMPT_VERSION } from "../../prompts/index.js";
 import { writeAudit } from "../audit/audit.service.js";
 import { embedDocumentsInBatches } from "../embedding.service.js";
-import { search as searchKnowledge } from "../retrieval.service.js";
+import { search as searchKnowledge, searchByVector } from "../retrieval.service.js";
 import {
+  checkChapterConsistency,
   compareIndependentAnswer,
   findNearDuplicate,
   runQualityGateCheck,
   validateFiguresOnQuestion,
   verifyWithMathJs,
 } from "./questionValidators.service.js";
+
+// Tracks recently used chunk IDs per topicId to encourage retrieval diversity across batches.
+const RECENT_CHUNKS_BY_TOPIC = new Map();
+const MAX_RECENT_PER_TOPIC = 12;
+
+function getRecentChunkIds(topicId) {
+  return RECENT_CHUNKS_BY_TOPIC.get(String(topicId)) || [];
+}
+
+function recordUsedChunkIds(topicId, chunkIds) {
+  const key = String(topicId);
+  const prev = RECENT_CHUNKS_BY_TOPIC.get(key) || [];
+  const merged = [...new Set([...chunkIds.map(String), ...prev])].slice(0, MAX_RECENT_PER_TOPIC);
+  RECENT_CHUNKS_BY_TOPIC.set(key, merged);
+}
 
 let cachedGenAI = null;
 
@@ -273,7 +289,7 @@ function normalizeModelQuestion(raw, { topic, type, marks, bloomLevel, competenc
     bloomLevel,
     competencyTag: String(raw.competencyTag || topic.competencyTag || "Conceptual Understanding").trim(),
     difficulty: ["easy", "medium", "hard"].includes(raw.difficulty) ? raw.difficulty : "medium",
-    chapterNo: topic.chapterNo ?? topic.chapterNumber,
+    chapterNo: topic.chapterNo,
     unit: topic.unit,
     source: "ai",
     verification: raw.verification
@@ -324,26 +340,38 @@ async function solveIndependentlyWithGemini(ai, model, question) {
   return JSON.parse(response.text || "{}");
 }
 
-async function retrieveChapterChunks(chapterNo, topic) {
-  const query = `${topic.chapter} ${topic.topic} ${topic.learningOutcome || ""}`.slice(0, 280);
+async function retrieveTopicChunks(chapterNo, topic, batchUsedChunkIds) {
+  const query = `${topic.chapter}: ${topic.topic}. ${topic.learningOutcome || ""}`.slice(0, 280);
+  const excludeIds = [...new Set([...batchUsedChunkIds, ...getRecentChunkIds(topic._id)])];
+
   try {
-    const retrieved = await searchKnowledge(query, { chapterNo, topK: 5 });
+    let retrieved = await searchKnowledge(query, {
+      chapterNo,
+      topK: 3,
+      excludeIds,
+    });
+    // If exclusion filtered out all chunks on a tiny corpus, retry without exclusion
+    if (retrieved.results.length === 0 && excludeIds.length > 0) {
+      retrieved = await searchKnowledge(query, { chapterNo, topK: 3 });
+    }
     if (retrieved.results.length > 0) {
+      const usedIds = retrieved.results.map((c) => c.id).filter(Boolean);
+      for (const id of usedIds) batchUsedChunkIds.add(id);
+      recordUsedChunkIds(topic._id, usedIds);
       return { chunks: retrieved.results, retrievalPath: retrieved.retrievalPath };
     }
   } catch (error) {
     console.warn(`[generate] Vector retrieval fallback for Ch.${chapterNo}: ${error.message}`);
   }
 
-  const fallbackDocs = await Chunk.find({
-    $or: [{ chapterNo }, { chapterNumber: chapterNo }],
-  })
-    .limit(5)
+  const fallbackDocs = await Chunk.find({ chapterNo })
+    .limit(3)
     .lean();
 
   return {
     chunks: fallbackDocs.map((doc) => ({
-      chapterNo: doc.chapterNo ?? doc.chapterNumber,
+      id: String(doc._id),
+      chapterNo: doc.chapterNo,
       chapter: doc.chapter || doc.chapterTitle || topic.chapter,
       heading: doc.heading || "",
       text: doc.text || doc.content || "",
@@ -353,12 +381,13 @@ async function retrieveChapterChunks(chapterNo, topic) {
 }
 
 /**
- * Generates up to 5 CBSE Class X Mathematics questions via RAG + Gemini structured output,
- * runs all 5 validators before saving, persists passing items as "draft" and failing items
- * as "rejected", and writes an AuditLog entry per generated question.
+ * Generates up to 5 CBSE Class X Mathematics questions via per-topic RAG + Gemini structured output,
+ * runs all 6 validators (including chapter_mismatch) before saving, persists passing items as
+ * "draft" and failing items as "rejected", and writes an AuditLog entry per generated question.
  */
 export async function generateRagQuestions({
   chapterNo,
+  topicId,
   type,
   marks,
   bloomLevel,
@@ -369,62 +398,95 @@ export async function generateRagQuestions({
   const ai = getGenAI();
   const model = env.GEMINI_MODEL;
 
-  const topic = await Topic.findOne({
+  const chapterTopics = await Topic.find({
     subject: "Mathematics",
-    $or: [{ chapterNo }, { chapterNumber: chapterNo }],
-  }).lean();
+    chapterNo: Number(chapterNo),
+  })
+    .sort({ topicKey: 1 })
+    .lean();
 
-  if (!topic) {
-    const error = new Error(`No Topic found for Chapter ${chapterNo}. Run seed first.`);
+  if (chapterTopics.length === 0) {
+    const error = new Error(`No Topics found for Chapter ${chapterNo}. Run seed first.`);
     error.statusCode = 404;
     throw error;
   }
 
-  const { chunks, retrievalPath } = await retrieveChapterChunks(chapterNo, topic);
-  const { promptVersion, systemInstruction, userPrompt } = buildQuestionPrompt(type, {
-    chapterNo,
-    chapterTitle: topic.chapter,
-    marks,
-    bloomLevel,
-    competencyBased,
-    count,
-    chunks,
-  });
-
-  const generationResponse = await ai.models.generateContent({
-    model,
-    contents: userPrompt,
-    config: {
-      systemInstruction,
-      responseMimeType: "application/json",
-      responseSchema: buildGeneratedQuestionsResponseSchema(),
-      temperature: 0.4,
-    },
-  });
-
-  let parsedPayload;
-  try {
-    parsedPayload = JSON.parse(generationResponse.text || "{}");
-  } catch (error) {
-    const err = new Error(`Gemini returned non-JSON output: ${error.message}`);
-    err.statusCode = 502;
-    throw err;
+  let selectedTopics = chapterTopics;
+  if (topicId) {
+    const match = chapterTopics.find((t) => String(t._id) === String(topicId));
+    if (!match) {
+      const error = new Error(
+        `topicId "${topicId}" does not belong to Chapter ${chapterNo}.`,
+      );
+      error.statusCode = 400;
+      throw error;
+    }
+    selectedTopics = [match];
   }
 
-  const rawItems = Array.isArray(parsedPayload.questions)
-    ? parsedPayload.questions.slice(0, count)
-    : [];
+  const batchUsedChunkIds = new Set();
+  const normalizedItems = [];
+  let lastRetrievalPath = "chapter-db-fallback";
+  let totalRetrievedChunks = 0;
 
-  const normalizedItems = rawItems.map((raw) =>
-    normalizeModelQuestion(raw, { topic, type, marks, bloomLevel, competencyBased }),
-  );
+  // Rotate evenly across the chapter's topics (or target the single requested topicId)
+  for (let slot = 0; slot < count; slot += 1) {
+    const topic = selectedTopics[slot % selectedTopics.length];
+    const { chunks, retrievalPath } = await retrieveTopicChunks(
+      chapterNo,
+      topic,
+      batchUsedChunkIds,
+    );
+    lastRetrievalPath = retrievalPath;
+    totalRetrievedChunks += chunks.length;
 
-  // Embed generated items for near-duplicate check against existing chapter questions
+    const { systemInstruction, userPrompt } = buildQuestionPrompt(type, {
+      chapterNo,
+      chapterTitle: `${topic.chapter} — Subtopic: ${topic.topic}`,
+      marks,
+      bloomLevel,
+      competencyBased,
+      count: 1,
+      chunks,
+    });
+
+    const generationResponse = await ai.models.generateContent({
+      model,
+      contents: userPrompt,
+      config: {
+        systemInstruction,
+        responseMimeType: "application/json",
+        responseSchema: buildGeneratedQuestionsResponseSchema(),
+        temperature: 0.4,
+      },
+    });
+
+    let parsedPayload;
+    try {
+      parsedPayload = JSON.parse(generationResponse.text || "{}");
+    } catch (error) {
+      const err = new Error(`Gemini returned non-JSON output: ${error.message}`);
+      err.statusCode = 502;
+      throw err;
+    }
+
+    const rawItem = Array.isArray(parsedPayload.questions) ? parsedPayload.questions[0] : null;
+    if (rawItem) {
+      normalizedItems.push({
+        item: normalizeModelQuestion(rawItem, { topic, type, marks, bloomLevel, competencyBased }),
+        topic,
+        retrievedCount: chunks.length,
+        retrievalPath,
+      });
+    }
+  }
+
+  // Embed generated items for near-duplicate check AND chapter-consistency check
   let embeddings = normalizedItems.map(() => []);
   try {
     if (normalizedItems.length > 0) {
       embeddings = await embedDocumentsInBatches(
-        normalizedItems.map((item) => ({
+        normalizedItems.map(({ item, topic }) => ({
           title: `${topic.chapter} (${item.type})`,
           text: item.caseStudy?.passage
             ? `${item.caseStudy.passage}\n${(item.caseStudy.subParts || []).map((p) => p.text).join(" ")}`
@@ -433,11 +495,11 @@ export async function generateRagQuestions({
       );
     }
   } catch (error) {
-    console.warn(`[generate] Embedding for duplicate check skipped: ${error.message}`);
+    console.warn(`[generate] Embedding for validation skipped: ${error.message}`);
   }
 
   const existingWithEmbeddings = await Question.find({
-    chapterNo,
+    chapterNo: Number(chapterNo),
     embedding: { $exists: true, $type: "array", $ne: [] },
   })
     .select("_id embedding")
@@ -447,7 +509,7 @@ export async function generateRagQuestions({
   const batchEmbeddings = [...existingWithEmbeddings];
 
   for (let i = 0; i < normalizedItems.length; i += 1) {
-    const candidate = normalizedItems[i];
+    const { item: candidate, topic, retrievedCount, retrievalPath } = normalizedItems[i];
     const candidateEmbedding = embeddings[i] || [];
     const generatedAt = new Date();
 
@@ -457,7 +519,7 @@ export async function generateRagQuestions({
     // (b) mathjs Numeric Re-check
     const mathjsCheck = verifyWithMathJs(candidate.verification);
 
-    // (c) Second Independent Gemini Solve (without seeing answerKey/solutionSteps)
+    // (c) Second Independent Gemini Solve
     let independentSolve;
     try {
       const solved = await solveIndependentlyWithGemini(ai, model, candidate);
@@ -469,15 +531,32 @@ export async function generateRagQuestions({
       };
     }
 
-    // (d) Near-Duplicate Detection by embedding similarity
+    // (d) Near-Duplicate Detection
     const duplicateCheck = findNearDuplicate(
       candidateEmbedding,
       batchEmbeddings,
       env.DUPLICATE_SIMILARITY_THRESHOLD,
     );
 
-    // (e) Figure params validated with shared Zod schema
+    // (e) Shared Zod Figure Schema
     const figureCheck = validateFiguresOnQuestion(candidate);
+
+    // (f) Chapter-Consistency Check (whole-corpus nearest chunk)
+    let chapterConsistency;
+    try {
+      chapterConsistency = await checkChapterConsistency(
+        candidateEmbedding,
+        topic.chapterNo,
+        searchByVector,
+        env.CHAPTER_CONSISTENCY_THRESHOLD,
+      );
+    } catch (error) {
+      chapterConsistency = {
+        passed: false,
+        code: "chapter_mismatch",
+        reason: `chapter_mismatch: ${error.message}`,
+      };
+    }
 
     const validatorReport = {
       qualityGate,
@@ -485,6 +564,7 @@ export async function generateRagQuestions({
       independentSolve,
       duplicateCheck,
       figureSchema: figureCheck,
+      chapterConsistency,
     };
 
     const failureReasons = [];
@@ -493,12 +573,12 @@ export async function generateRagQuestions({
     if (!independentSolve.passed) failureReasons.push(`Independent solve: ${independentSolve.reason}`);
     if (!duplicateCheck.passed) failureReasons.push(`Duplicate: ${duplicateCheck.reason}`);
     if (!figureCheck.passed) failureReasons.push(`Figure schema: ${figureCheck.reason}`);
+    if (!chapterConsistency.passed) failureReasons.push(chapterConsistency.reason || "chapter_mismatch");
 
     const status = failureReasons.length === 0 ? "draft" : "rejected";
     const rejectionReason = failureReasons.join(" | ");
 
-    // Strip invalid figureSpec before saving rejected docs if schema expects object
-    const docToSave = {
+    const saved = await Question.create({
       ...candidate,
       status,
       rejectionReason,
@@ -507,12 +587,10 @@ export async function generateRagQuestions({
       embedding: candidateEmbedding.length > 0 ? candidateEmbedding : undefined,
       generationMeta: {
         model,
-        promptVersion: PROMPT_VERSION || promptVersion,
+        promptVersion: PROMPT_VERSION,
         generatedAt,
       },
-    };
-
-    const saved = await Question.create(docToSave);
+    });
     if (candidateEmbedding.length > 0) {
       batchEmbeddings.push({ _id: saved._id, embedding: candidateEmbedding });
     }
@@ -524,20 +602,22 @@ export async function generateRagQuestions({
       actor,
       metadata: {
         model,
-        promptVersion,
-        chapterNo,
+        promptVersion: PROMPT_VERSION,
+        chapterNo: topic.chapterNo,
+        topicId: String(topic._id),
+        topicKey: topic.topicKey,
         type,
         marks,
         status,
         retrievalPath,
-        retrievedChunks: chunks.length,
+        retrievedChunks: retrievedCount,
         validators: validatorReport,
         generatedAt: generatedAt.toISOString(),
       },
     });
 
     const populated = await Question.findById(saved._id)
-      .populate("topicId", "chapterNo chapterNumber chapter topic unit bloomsFocus")
+      .populate("topicId", "topicKey chapterNo chapter topic unit bloomsFocus")
       .lean();
 
     savedQuestions.push(populated);
@@ -545,9 +625,9 @@ export async function generateRagQuestions({
 
   return {
     model,
-    promptVersion,
-    retrievalPath,
-    retrievedChunksCount: chunks.length,
+    promptVersion: PROMPT_VERSION,
+    retrievalPath: lastRetrievalPath,
+    retrievedChunksCount: totalRetrievedChunks,
     generatedCount: savedQuestions.length,
     draftCount: savedQuestions.filter((q) => q.status === "draft").length,
     rejectedCount: savedQuestions.filter((q) => q.status === "rejected").length,

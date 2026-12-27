@@ -12,8 +12,12 @@
 import { CURRICULUM_TOPICS } from "../seed/curriculum.js";
 
 function computeUnitTargetsFromCurriculum(topics) {
+  // Multiple subtopic rows share identical chapter-level weightage; count each chapter once.
+  const seenChapters = new Set();
   const targets = {};
   for (const item of topics) {
+    if (seenChapters.has(item.chapterNo)) continue;
+    seenChapters.add(item.chapterNo);
     targets[item.unit] = (targets[item.unit] || 0) + Number(item.weightage || 0);
   }
   return targets;
@@ -21,9 +25,9 @@ function computeUnitTargetsFromCurriculum(topics) {
 
 export const UNIT_MARKS_TARGETS = computeUnitTargetsFromCurriculum(CURRICULUM_TOPICS);
 
-export const ALL_CHAPTER_NUMBERS = CURRICULUM_TOPICS.map((t) => t.chapterNo).sort(
-  (a, b) => a - b,
-);
+export const ALL_CHAPTER_NUMBERS = [
+  ...new Set(CURRICULUM_TOPICS.map((t) => t.chapterNo)),
+].sort((a, b) => a - b);
 
 export const STANDARD_AR_OPTIONS = [
   { key: "A", text: "Both Assertion (A) and Reason (R) are true and Reason (R) is the correct explanation of Assertion (A)." },

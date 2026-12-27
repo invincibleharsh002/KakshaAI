@@ -25,6 +25,8 @@ import {
 } from './preboardApi.js'
 import './PreboardPaper.css'
 
+const CHAPTER_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+
 const DEFAULT_BLUEPRINT = {
   title: 'CBSE Class X Mathematics (Standard) — Pre-Board Examination',
   class: 'Class X',
@@ -41,7 +43,7 @@ const DEFAULT_BLUEPRINT = {
       internalChoiceCount: 0,
       minDistinctChapters: 10,
       maxPerChapter: 2,
-      chaptersText: '',
+      chapters: [],
       bloomText: '',
     },
     {
@@ -53,7 +55,7 @@ const DEFAULT_BLUEPRINT = {
       internalChoiceCount: 2,
       minDistinctChapters: 4,
       maxPerChapter: 2,
-      chaptersText: '',
+      chapters: [],
       bloomText: '',
     },
     {
@@ -65,7 +67,7 @@ const DEFAULT_BLUEPRINT = {
       internalChoiceCount: 2,
       minDistinctChapters: 4,
       maxPerChapter: 2,
-      chaptersText: '',
+      chapters: [],
       bloomText: '',
     },
     {
@@ -77,7 +79,7 @@ const DEFAULT_BLUEPRINT = {
       internalChoiceCount: 2,
       minDistinctChapters: 4,
       maxPerChapter: 2,
-      chaptersText: '',
+      chapters: [],
       bloomText: '',
     },
     {
@@ -89,7 +91,7 @@ const DEFAULT_BLUEPRINT = {
       internalChoiceCount: 3,
       minDistinctChapters: 3,
       maxPerChapter: 1,
-      chaptersText: '',
+      chapters: [],
       bloomText: '',
     },
   ],
@@ -102,13 +104,6 @@ const QUESTION_TYPE_LABELS = {
   sa: 'SA',
   la: 'LA',
   case: 'Case-Based',
-}
-
-function parseChaptersText(text) {
-  return String(text || '')
-    .split(',')
-    .map((part) => Number(part.trim()))
-    .filter((num) => Number.isInteger(num) && num >= 1 && num <= 30)
 }
 
 function parseBloomText(text) {
@@ -176,9 +171,22 @@ function PreboardPaperPage() {
     )
   }
 
+  const toggleSectionChapter = (sectionIndex, chapterNo) => {
+    setSections((current) =>
+      current.map((sec, idx) => {
+        if (idx !== sectionIndex) return sec
+        const existing = Array.isArray(sec.chapters) ? sec.chapters : []
+        const next = existing.includes(chapterNo)
+          ? existing.filter((n) => n !== chapterNo)
+          : [...existing, chapterNo].sort((a, b) => a - b)
+        return { ...sec, chapters: next }
+      }),
+    )
+  }
+
   const resetToDefault = () => {
     setTitle(DEFAULT_BLUEPRINT.title)
-    setSections(DEFAULT_BLUEPRINT.sections.map((s) => ({ ...s })))
+    setSections(DEFAULT_BLUEPRINT.sections.map((s) => ({ ...s, chapters: [] })))
   }
 
   const handleGenerate = async (event) => {
@@ -191,7 +199,7 @@ function PreboardPaperPage() {
         class: 'Class X',
         subject: 'Mathematics (Standard)',
         sections: sections.map((sec) => {
-          const chapters = parseChaptersText(sec.chaptersText)
+          const chapters = Array.isArray(sec.chapters) ? sec.chapters : []
           const bloomMix = parseBloomText(sec.bloomText)
           return {
             name: sec.name,
@@ -343,13 +351,33 @@ function PreboardPaperPage() {
 
                     <div className="preboard-advanced-row">
                       <div className="preboard-field">
-                        <label>Chapters filter (optional)</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. 1, 4, 8"
-                          value={section.chaptersText}
-                          onChange={(e) => updateSection(index, 'chaptersText', e.target.value)}
-                        />
+                        <label>
+                          Chapters filter (optional)
+                          {section.chapters?.length > 0 ? ` — ${section.chapters.length} selected` : ' — All'}
+                        </label>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                          {CHAPTER_NUMBERS.map((chNo) => {
+                            const active = (section.chapters || []).includes(chNo)
+                            return (
+                              <button
+                                key={chNo}
+                                type="button"
+                                onClick={() => toggleSectionChapter(index, chNo)}
+                                style={{
+                                  padding: '2px 7px',
+                                  fontSize: '0.72rem',
+                                  borderRadius: 999,
+                                  border: active ? '1px solid var(--accent-primary)' : '1px solid var(--border-strong)',
+                                  background: active ? 'var(--accent-primary)' : 'var(--bg-surface)',
+                                  color: active ? 'var(--ink-on-dark)' : 'var(--ink-secondary)',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {chNo}
+                              </button>
+                            )
+                          })}
+                        </div>
                       </div>
                       <div className="preboard-field">
                         <label>Bloom mix (optional)</label>

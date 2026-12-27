@@ -84,6 +84,13 @@ export const NAV_SECTIONS = [
         icon: Sparkles,
       },
       {
+        to: '/create-test',
+        label: 'Create Test',
+        title: 'Chapter-Wise & Unit Test Builder',
+        description: 'Pick chapters and presets with live subtopic coverage & shortfalls',
+        icon: FileSpreadsheet,
+      },
+      {
         to: '/preboard-paper',
         label: 'Preboard Paper',
         title: 'CBSE Class X Preboard Paper',

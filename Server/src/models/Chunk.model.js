@@ -8,6 +8,12 @@ const chunkSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    topicKey: {
+      type: String,
+      trim: true,
+      default: "",
+      index: true,
+    },
     board: {
       type: String,
       required: true,
@@ -30,10 +36,6 @@ const chunkSchema = new mongoose.Schema(
       type: Number,
       default: null,
       index: true,
-    },
-    chapterNumber: {
-      type: Number,
-      default: null,
     },
     chapter: {
       type: String,
@@ -125,12 +127,6 @@ const chunkSchema = new mongoose.Schema(
 );
 
 chunkSchema.pre("validate", function syncChunkFields() {
-  if (this.chapterNo != null && this.chapterNumber == null) {
-    this.chapterNumber = this.chapterNo;
-  } else if (this.chapterNumber != null && this.chapterNo == null) {
-    this.chapterNo = this.chapterNumber;
-  }
-
   if (this.chapter && !this.chapterTitle) {
     this.chapterTitle = this.chapter;
   } else if (this.chapterTitle && !this.chapter) {
@@ -153,8 +149,14 @@ chunkSchema.pre("validate", function syncChunkFields() {
 });
 
 chunkSchema.index({ subject: 1, chapterNo: 1, source: 1, chunkIndex: 1 });
-chunkSchema.index({ subject: 1, chapterNumber: 1, sourceFile: 1, chunkIndex: 1 });
-chunkSchema.index({ heading: "text", text: "text", content: "text", chapter: "text", chapterTitle: "text" });
+chunkSchema.index({ subject: 1, chapterNo: 1, sourceFile: 1, chunkIndex: 1 });
+chunkSchema.index({
+  heading: "text",
+  text: "text",
+  content: "text",
+  chapter: "text",
+  chapterTitle: "text",
+});
 
 const Chunk = mongoose.model("Chunk", chunkSchema);
 

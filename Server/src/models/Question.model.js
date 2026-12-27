@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { BLOOM_LEVELS, CBSE_MATHS_UNITS } from "./Topic.model.js";
+import Topic, { BLOOM_LEVELS, CBSE_MATHS_UNITS } from "./Topic.model.js";
 
 export const QUESTION_TYPES = [
   "mcq",
@@ -264,6 +264,7 @@ const questionSchema = new mongoose.Schema(
     },
     chapterNo: {
       type: Number,
+      required: true,
       min: 1,
       max: 20,
       index: true,
@@ -271,7 +272,7 @@ const questionSchema = new mongoose.Schema(
     unit: {
       type: String,
       enum: CBSE_MATHS_UNITS,
-      default: undefined,
+      required: true,
     },
     status: {
       type: String,
@@ -316,7 +317,7 @@ const questionSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-questionSchema.pre("validate", function syncLegacyFields() {
+questionSchema.pre("validate", async function syncLegacyAndDeriveFromTopic() {
   if (this.stem && !this.text) {
     this.text = this.stem;
   } else if (this.text && !this.stem) {
@@ -332,6 +333,18 @@ questionSchema.pre("validate", function syncLegacyFields() {
   if (this.type === "assertion_reason" && !this.stem && this.assertion && this.reason) {
     this.stem = `Assertion (A): ${this.assertion}\nReason (R): ${this.reason}`;
     this.text = this.stem;
+  }
+
+  // Always derive chapterNo and unit from the referenced Topic when DB is connected
+  // so callers can never persist inconsistent chapterNo/unit values.
+  if (this.topicId && mongoose.connection.readyState === 1) {
+    const topicDoc = await Topic.findById(this.topicId)
+      .select("chapterNo unit")
+      .lean();
+    if (topicDoc) {
+      this.chapterNo = topicDoc.chapterNo;
+      this.unit = topicDoc.unit;
+    }
   }
 });
 
