@@ -1,4 +1,5 @@
 import { OPTION_KEYS } from "../models/Question.model.js";
+import { figureSpecSchema } from "./figureSpec.validator.js";
 
 export const BANNED_PLACEHOLDER_PHRASES = [
   "Focus:",
@@ -6,6 +7,8 @@ export const BANNED_PLACEHOLDER_PHRASES = [
   "select the correct option",
   "Solve a structured problem",
 ];
+
+const FIGURE_REFERENCE_REGEX = /\b(in the given figure|as shown)\b/i;
 
 function collectInspectableStrings(question) {
   const strings = [];
@@ -186,6 +189,53 @@ export function validateQuestionQuality(question) {
     if (!String(question.alternative.answerKey || "").trim()) {
       errors.push("Internal choice alternative must include a non-empty answerKey.");
     }
+  }
+
+  // 7. Validate any attached figureSpec against the shared Zod schema (no raw SVG allowed)
+  const checkFigureSpec = (spec, label) => {
+    if (!spec) return;
+    const parsed = figureSpecSchema.safeParse(spec);
+    if (!parsed.success) {
+      const detail = parsed.error.issues
+        .map((issue) => `${issue.path.join(".") || label}: ${issue.message}`)
+        .join("; ");
+      errors.push(`Invalid ${label}: ${detail}`);
+    }
+  };
+
+  checkFigureSpec(question.figureSpec, "figureSpec");
+  checkFigureSpec(question.alternative?.figureSpec, "alternative.figureSpec");
+  checkFigureSpec(question.caseStudy?.figureSpec, "caseStudy.figureSpec");
+
+  // 8. Require figureSpec if stem or caseStudy references "in the given figure" or "as shown"
+  const mainTexts = [stem, question.assertion, question.reason].filter(Boolean);
+  if (mainTexts.some((t) => FIGURE_REFERENCE_REGEX.test(String(t))) && !question.figureSpec) {
+    errors.push('Stem mentions "in the given figure" or "as shown" but figureSpec is missing.');
+  }
+
+  if (question.caseStudy && typeof question.caseStudy === "object") {
+    const csTexts = [
+      question.caseStudy.passage,
+      ...(Array.isArray(question.caseStudy.subParts)
+        ? question.caseStudy.subParts.map((p) => p?.text)
+        : []),
+    ].filter(Boolean);
+    const hasCaseFig = Boolean(question.caseStudy.figureSpec || question.figureSpec);
+    if (csTexts.some((t) => FIGURE_REFERENCE_REGEX.test(String(t))) && !hasCaseFig) {
+      errors.push(
+        'Case study mentions "in the given figure" or "as shown" but figureSpec is missing.',
+      );
+    }
+  }
+
+  if (
+    question.alternative?.stem &&
+    FIGURE_REFERENCE_REGEX.test(String(question.alternative.stem)) &&
+    !question.alternative.figureSpec
+  ) {
+    errors.push(
+      'Alternative stem mentions "in the given figure" or "as shown" but alternative.figureSpec is missing.',
+    );
   }
 
   return {

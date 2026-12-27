@@ -3,7 +3,9 @@ import AssessmentsPage from './features/assessments/AssessmentsPage.jsx'
 import CurriculumPage from './features/curriculum/CurriculumPage.jsx'
 import DiagnosticsPage from './features/diagnostics/DiagnosticsPage.jsx'
 import KnowledgeSearchPage from './features/knowledge/KnowledgeSearchPage.jsx'
+import FiguresDemoPage from './figures/FiguresDemoPage.jsx'
 import PaperViewPage from './features/preboard/PaperViewPage.jsx'
+import GenerateReviewPage from './features/questions/GenerateReviewPage.jsx'
 import PlannerPage from './features/planner/PlannerPage.jsx'
 import PreboardPaperPage from './features/preboard/PreboardPaperPage.jsx'
 import RemediationPage from './features/remediation/RemediationPage.jsx'
@@ -25,8 +27,10 @@ function App() {
             <Route path="/knowledge-search" element={<KnowledgeSearchPage />} />
             <Route path="/planner" element={<PlannerPage />} />
             <Route path="/assessments" element={<AssessmentsPage />} />
+            <Route path="/generate-review" element={<GenerateReviewPage />} />
             <Route path="/preboard-paper" element={<PreboardPaperPage />} />
             <Route path="/paper/:id" element={<PaperViewPage />} />
+            <Route path="/figures-demo" element={<FiguresDemoPage />} />
             <Route path="/board-sample-papers" element={<BoardSamplePapersPage />} />
             <Route path="/pre-board-papers" element={<Navigate to="/board-sample-papers" replace />} />
             <Route path="/diagnostics" element={<DiagnosticsPage />} />

@@ -5,11 +5,16 @@ import {
   createPreboardAssessment,
   getPreboardAssessmentById,
 } from "../services/assessment/preboard.service.js";
+import { writeAudit } from "../services/audit/audit.service.js";
+import { generateRagQuestions } from "../services/llm/questionGenerator.service.js";
 import {
   createQuestionSchema,
   formatZodError,
+  generateQuestionsSchema,
   listQuestionsQuerySchema,
   preboardBlueprintSchema,
+  rejectQuestionSchema,
+  updateQuestionSchema,
   validateObjectId,
 } from "../validators/preboard.validator.js";
 import { validateQuestionQuality } from "../validators/questionQuality.validator.js";
@@ -160,6 +165,118 @@ export async function getPreboardAssessment(req, res, next) {
     }
 
     res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function generateQuestions(req, res, next) {
+  try {
+    const parsed = generateQuestionsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw createHttpError(400, formatZodError(parsed.error));
+    }
+
+    const result = await generateRagQuestions({
+      ...parsed.data,
+      actor: req.user?.id || "dev-user",
+    });
+
+    res.status(201).json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateQuestion(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!validateObjectId(id)) {
+      throw createHttpError(400, "Invalid question id.");
+    }
+
+    const parsed = updateQuestionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw createHttpError(400, formatZodError(parsed.error));
+    }
+
+    const existing = await Question.findById(id).populate(
+      "topicId",
+      "chapterNo chapterNumber chapter topic unit bloomsFocus",
+    );
+    if (!existing) {
+      throw createHttpError(404, "Question not found.");
+    }
+
+    const updates = parsed.data;
+    if (updates.stem !== undefined) {
+      existing.stem = updates.stem;
+      existing.text = updates.stem;
+    }
+    if (updates.answerKey !== undefined) {
+      existing.answerKey = updates.answerKey;
+      existing.answer = updates.answerKey;
+    }
+    if (updates.options !== undefined) existing.options = updates.options;
+    if (updates.solutionSteps !== undefined) existing.solutionSteps = updates.solutionSteps;
+    if (updates.markingScheme !== undefined) existing.markingScheme = updates.markingScheme;
+    if (updates.assertion !== undefined) existing.assertion = updates.assertion;
+    if (updates.reason !== undefined) existing.reason = updates.reason;
+    if (updates.caseStudy !== undefined) existing.caseStudy = updates.caseStudy;
+    if (updates.alternative !== undefined) existing.alternative = updates.alternative;
+    if (updates.figureSpec !== undefined) {
+      existing.figureSpec = updates.figureSpec === null ? undefined : updates.figureSpec;
+    }
+    if (updates.competencyBased !== undefined) existing.competencyBased = updates.competencyBased;
+    if (updates.difficulty !== undefined) existing.difficulty = updates.difficulty;
+    if (updates.bloomLevel !== undefined) existing.bloomLevel = updates.bloomLevel;
+
+    const quality = validateQuestionQuality(existing.toObject());
+    existing.validationErrors = quality.errors;
+    if (existing.status === "approved" && !quality.valid) {
+      throw createHttpError(422, `Approved question must pass quality gate: ${quality.errors.join(" ")}`);
+    }
+
+    await existing.save();
+    res.json({ question: existing.toObject() });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function rejectQuestion(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!validateObjectId(id)) {
+      throw createHttpError(400, "Invalid question id.");
+    }
+
+    const parsed = rejectQuestionSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      throw createHttpError(400, formatZodError(parsed.error));
+    }
+
+    const existing = await Question.findByIdAndUpdate(
+      id,
+      { status: "rejected", rejectionReason: parsed.data.reason },
+      { new: true },
+    )
+      .populate("topicId", "chapterNo chapterNumber chapter topic unit bloomsFocus")
+      .lean();
+
+    if (!existing) {
+      throw createHttpError(404, "Question not found.");
+    }
+
+    await writeAudit({
+      action: "question.reject",
+      entityType: "question",
+      entityId: String(existing._id),
+      actor: req.user?.id || "dev-user",
+      metadata: { reason: parsed.data.reason },
+    });
+
+    res.json({ question: existing });
   } catch (error) {
     next(error);
   }

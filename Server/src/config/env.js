@@ -1,7 +1,15 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { z } from "zod";
 
-dotenv.config();
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(__dirname, "../../.env") });
+
+const rawEnv = {
+  ...process.env,
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
+};
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(5000),
@@ -18,9 +26,11 @@ const envSchema = z.object({
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.string().trim().min(1).optional(),
   ),
+  GEMINI_MODEL: z.string().trim().min(1).default("gemini-helium"),
   EMBEDDING_MODEL: z.string().trim().min(1).default("gemini-embedding-001"),
   EMBEDDING_DIM: z.coerce.number().int().min(128).max(3072).default(768),
   VECTOR_INDEX_NAME: z.string().trim().min(1).default("chunk_embedding_index"),
+  DUPLICATE_SIMILARITY_THRESHOLD: z.coerce.number().min(0.5).max(0.999).default(0.9),
   PYQ_MAX_UPLOAD_BYTES: z.coerce
     .number()
     .int()
@@ -28,7 +38,7 @@ const envSchema = z.object({
     .default(25 * 1024 * 1024),
 });
 
-const result = envSchema.safeParse(process.env);
+const result = envSchema.safeParse(rawEnv);
 
 if (!result.success) {
   console.error("Invalid server environment configuration:");

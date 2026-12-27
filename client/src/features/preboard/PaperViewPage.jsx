@@ -3,8 +3,8 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { ArrowLeft, Printer } from 'lucide-react'
 import { AlertBanner, Button } from '../../components/common'
 import MathText from '../../components/common/MathText.jsx'
+import { FigureEngine, validateFigureSpec } from '../../figures'
 import { normalizeApiError } from '../../services/api.js'
-import FigureRenderer from './FigureRenderer.jsx'
 import { fetchPreboardAssessment } from './preboardApi.js'
 import './PaperView.css'
 
@@ -126,7 +126,7 @@ function QuestionPaperSheet({ paper }) {
                           <MathText text={q.caseStudy.passage} />
                         </p>
                         {q.caseStudy.figureSpec && (
-                          <FigureRenderer figureSpec={q.caseStudy.figureSpec} />
+                          <FigureEngine figureSpec={q.caseStudy.figureSpec} />
                         )}
                         <p style={{ margin: '4px 0 0' }}>
                           <em>Based on the above information, answer the following questions:</em>
@@ -167,7 +167,7 @@ function QuestionPaperSheet({ paper }) {
                           <span className="cbse-choice-label">(a)</span>
                           <div>
                             <MathText text={q.stem || q.text} />
-                            {q.figureSpec && <FigureRenderer figureSpec={q.figureSpec} />}
+                            {q.figureSpec && <FigureEngine figureSpec={q.figureSpec} />}
                           </div>
                         </div>
                         <div className="cbse-or-divider">OR</div>
@@ -176,7 +176,7 @@ function QuestionPaperSheet({ paper }) {
                           <div>
                             <MathText text={q.alternative.stem} />
                             {q.alternative.figureSpec && (
-                              <FigureRenderer figureSpec={q.alternative.figureSpec} />
+                              <FigureEngine figureSpec={q.alternative.figureSpec} />
                             )}
                           </div>
                         </div>
@@ -184,7 +184,7 @@ function QuestionPaperSheet({ paper }) {
                     ) : (
                       <div>
                         <MathText text={q.stem || q.text} />
-                        {q.figureSpec && <FigureRenderer figureSpec={q.figureSpec} />}
+                        {q.figureSpec && <FigureEngine figureSpec={q.figureSpec} />}
                         {q.type === 'mcq' && q.options?.length > 0 && (
                           <ul className="cbse-mcq-grid">
                             {q.options.map((opt) => (
@@ -383,6 +383,18 @@ function PaperViewPage() {
     }
   }, [id, location.state])
 
+  const flaggedQuestions = []
+  if (paper?.sections) {
+    for (const sec of paper.sections) {
+      for (const q of sec.questions || []) {
+        const specs = [q.figureSpec, q.alternative?.figureSpec, q.caseStudy?.figureSpec].filter(Boolean)
+        if (specs.some((spec) => !validateFigureSpec(spec).valid)) {
+          flaggedQuestions.push(q.questionNumber)
+        }
+      }
+    }
+  }
+
   return (
     <div className="paper-view-shell">
       <div className="paper-view-toolbar no-print">
@@ -425,6 +437,16 @@ function PaperViewPage() {
       </div>
 
       {error && <AlertBanner tone="danger" title="Paper unavailable" message={error} />}
+
+      {flaggedQuestions.length > 0 && (
+        <div className="no-print">
+          <AlertBanner
+            tone="warning"
+            title="Flagged: Unavailable figure(s) detected"
+            message={`Question(s) ${flaggedQuestions.map((n) => `Q${n}`).join(', ')} have invalid or unsupported figureSpec definitions and are rendered with a fallback box.`}
+          />
+        </div>
+      )}
 
       {loading && !paper ? (
         <div className="cbse-paper-sheet">Loading CBSE examination paper...</div>

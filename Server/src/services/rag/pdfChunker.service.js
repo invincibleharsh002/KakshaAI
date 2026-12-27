@@ -76,7 +76,37 @@ export async function scanLocalCorpusPdfs() {
     throw error;
   }
 
-  return results.sort((a, b) => {
+  // Deduplicate mirrored NCERT chapter PDFs and CFPQ copies across local + junction folders.
+  // Prefer canonical Class-10-maths-ncert/ and Competency-based/ paths when duplicates exist.
+  const deduped = [];
+  const seenMirrorKeys = new Map();
+
+  const sortedRaw = [...results].sort((a, b) => {
+    const aPreferred =
+      a.relativePath.startsWith("Class-10-maths-ncert/") ||
+      a.relativePath.startsWith("Competency-based/");
+    const bPreferred =
+      b.relativePath.startsWith("Class-10-maths-ncert/") ||
+      b.relativePath.startsWith("Competency-based/");
+    if (aPreferred !== bPreferred) return aPreferred ? -1 : 1;
+    return a.relativePath.localeCompare(b.relativePath);
+  });
+
+  for (const item of sortedRaw) {
+    const lowerName = item.sourceFile.toLowerCase();
+    const isMirrorCandidate =
+      lowerName.startsWith("jemh1") || lowerName.includes("cfpq_maths10");
+    if (isMirrorCandidate) {
+      const mirrorKey = `${lowerName}:${item.sizeBytes}`;
+      if (seenMirrorKeys.has(mirrorKey)) {
+        continue;
+      }
+      seenMirrorKeys.set(mirrorKey, item.relativePath);
+    }
+    deduped.push(item);
+  }
+
+  return deduped.sort((a, b) => {
     const aNum = a.chapterNumber ?? 999;
     const bNum = b.chapterNumber ?? 999;
     if (aNum !== bNum) return aNum - bNum;

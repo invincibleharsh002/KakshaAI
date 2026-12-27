@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   LayoutDashboard,
   Search,
+  Shapes,
   Sparkles,
 } from 'lucide-react'
 
@@ -50,6 +51,13 @@ export const NAV_SECTIONS = [
         icon: Search,
       },
       {
+        to: '/figures-demo',
+        label: 'Figures Demo',
+        title: 'Deterministic Figure Engine',
+        description: 'Black-and-white CBSE SVG & table figure catalog',
+        icon: Shapes,
+      },
+      {
         to: '/planner',
         label: 'Teaching planner',
         title: 'Period-wise teaching planner',
@@ -67,6 +75,13 @@ export const NAV_SECTIONS = [
         title: 'Competency assessment studio',
         description: 'Generate, validate, and approve items',
         icon: ClipboardCheck,
+      },
+      {
+        to: '/generate-review',
+        label: 'Generate & Review',
+        title: 'RAG Question Generator & Review',
+        description: 'Generate verified CBSE items with figures and approve drafts',
+        icon: Sparkles,
       },
       {
         to: '/preboard-paper',

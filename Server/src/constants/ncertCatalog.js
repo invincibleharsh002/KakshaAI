@@ -1,3 +1,8 @@
+/**
+ * Rationalized CBSE Class X Mathematics (14 active chapters, 2023-2027).
+ * Note: Legacy NCERT PDF filenames jemh112..jemh115 correspond to rationalized chapters 11..14
+ * because former Chapter 11 (Constructions, jemh111.pdf) was removed by CBSE.
+ */
 export const CLASS_10_MATHS_CHAPTERS = [
   { number: 1, title: "Real Numbers", sourceFile: "jemh101.pdf" },
   { number: 2, title: "Polynomials", sourceFile: "jemh102.pdf" },
@@ -9,12 +14,49 @@ export const CLASS_10_MATHS_CHAPTERS = [
   { number: 8, title: "Introduction to Trigonometry", sourceFile: "jemh108.pdf" },
   { number: 9, title: "Some Applications of Trigonometry", sourceFile: "jemh109.pdf" },
   { number: 10, title: "Circles", sourceFile: "jemh110.pdf" },
-  { number: 11, title: "Constructions", sourceFile: "jemh111.pdf" },
-  { number: 12, title: "Areas Related to Circles", sourceFile: "jemh112.pdf" },
-  { number: 13, title: "Surface Areas and Volumes", sourceFile: "jemh113.pdf" },
-  { number: 14, title: "Statistics", sourceFile: "jemh114.pdf" },
-  { number: 15, title: "Probability", sourceFile: "jemh115.pdf" },
+  { number: 11, title: "Areas Related to Circles", sourceFile: "jemh112.pdf", legacyNumber: 12 },
+  { number: 12, title: "Surface Areas and Volumes", sourceFile: "jemh113.pdf", legacyNumber: 13 },
+  { number: 13, title: "Statistics", sourceFile: "jemh114.pdf", legacyNumber: 14 },
+  { number: 14, title: "Probability", sourceFile: "jemh115.pdf", legacyNumber: 15 },
 ];
+
+export const NCERT_SUPPLEMENTARY_FILES = new Map([
+  [
+    "jemh111.pdf",
+    {
+      chapterTitle: "Constructions (Rationalized — Excluded from CBSE Syllabus)",
+      sourceType: "course-resource",
+    },
+  ],
+  [
+    "jemh1ps.pdf",
+    {
+      chapterTitle: "NCERT Class 10 Maths — Prelims & Contents",
+      sourceType: "course-resource",
+    },
+  ],
+  [
+    "jemh1a1.pdf",
+    {
+      chapterTitle: "NCERT Appendix 1 — Proofs in Mathematics",
+      sourceType: "course-resource",
+    },
+  ],
+  [
+    "jemh1a2.pdf",
+    {
+      chapterTitle: "NCERT Appendix 2 — Mathematical Modelling",
+      sourceType: "course-resource",
+    },
+  ],
+  [
+    "jemh1an.pdf",
+    {
+      chapterTitle: "NCERT Class 10 Maths — Textbook Answers",
+      sourceType: "course-resource",
+    },
+  ],
+]);
 
 export const COMPETENCY_TAGS = [
   "Conceptual Understanding",
@@ -64,7 +106,37 @@ export function inferCorpusMetadata(relativePath) {
     };
   }
 
+  const supplementaryMatch = NCERT_SUPPLEMENTARY_FILES.get(fileName.toLowerCase());
+  if (supplementaryMatch) {
+    return {
+      board: "CBSE",
+      classLevel: "Class 10",
+      subject: "Mathematics",
+      chapterNumber: null,
+      chapterTitle: supplementaryMatch.chapterTitle,
+      sourceFile: fileName,
+      relativePath: normalized,
+      sourceType: supplementaryMatch.sourceType,
+    };
+  }
+
   if (lowerPath.includes("class-10-maths-material/")) {
+    if (/ganita[\s_-]*manjari/i.test(normalized)) {
+      const isSolutions = /solution/i.test(normalized);
+      return {
+        board: "CBSE",
+        classLevel: "Class 10",
+        subject: "Mathematics",
+        chapterNumber: null,
+        chapterTitle: isSolutions
+          ? "Class X — Ganita Manjari Part I (Solutions)"
+          : "Class X — Ganita Manjari Part I (New Textbook)",
+        sourceFile: fileName,
+        relativePath: normalized,
+        sourceType: isSolutions ? "teacher-resource" : "course-resource",
+      };
+    }
+
     if (/competency|cfpq/i.test(normalized)) {
       return {
         board: "CBSE",
@@ -117,13 +189,15 @@ export function inferCorpusMetadata(relativePath) {
       };
     }
 
-    if (/learning outcomes|teacher resource/i.test(normalized)) {
+    if (/learning[\s_-]*outcomes|teacher[\s_-]*resource/i.test(normalized)) {
       return {
         board: "CBSE",
         classLevel: "Class 10",
         subject: "Mathematics",
         chapterNumber: null,
-        chapterTitle: "Secondary Mathematics Teacher Resource",
+        chapterTitle: /learning[\s_-]*outcomes/i.test(normalized)
+          ? "Secondary Stage Learning Outcomes"
+          : "Secondary Mathematics Teacher Resource",
         sourceFile: fileName,
         relativePath: normalized,
         sourceType: "teacher-resource",

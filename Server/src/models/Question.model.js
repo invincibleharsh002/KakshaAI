@@ -11,7 +11,7 @@ export const QUESTION_TYPES = [
 ];
 
 export const QUESTION_DIFFICULTIES = ["easy", "medium", "hard"];
-export const QUESTION_STATUSES = ["draft", "approved", "invalid"];
+export const QUESTION_STATUSES = ["draft", "approved", "invalid", "rejected"];
 export const QUESTION_SOURCES = ["seed", "ai", "teacher"];
 export const OPTION_KEYS = ["A", "B", "C", "D"];
 export const SUBPART_LABELS = ["i", "ii", "iii"];
@@ -289,6 +289,28 @@ const questionSchema = new mongoose.Schema(
     validationErrors: {
       type: [String],
       default: [],
+    },
+    embedding: {
+      type: [Number],
+      default: undefined,
+    },
+    verification: {
+      expression: { type: String, trim: true, default: "" },
+      expected: { type: mongoose.Schema.Types.Mixed, default: undefined },
+    },
+    validatorReport: {
+      type: mongoose.Schema.Types.Mixed,
+      default: undefined,
+    },
+    rejectionReason: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    generationMeta: {
+      model: { type: String, trim: true, default: "" },
+      promptVersion: { type: String, trim: true, default: "" },
+      generatedAt: { type: Date, default: undefined },
     },
   },
   { timestamps: true },

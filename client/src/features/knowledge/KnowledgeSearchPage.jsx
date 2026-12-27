@@ -25,10 +25,10 @@ const CLASS_10_MATHS_CHAPTERS = [
   { number: 8, title: 'Introduction to Trigonometry' },
   { number: 9, title: 'Some Applications of Trigonometry' },
   { number: 10, title: 'Circles' },
-  { number: 12, title: 'Areas Related to Circles' },
-  { number: 13, title: 'Surface Areas and Volumes' },
-  { number: 14, title: 'Statistics' },
-  { number: 15, title: 'Probability' },
+  { number: 11, title: 'Areas Related to Circles' },
+  { number: 12, title: 'Surface Areas and Volumes' },
+  { number: 13, title: 'Statistics' },
+  { number: 14, title: 'Probability' },
 ]
 
 const SAMPLE_QUERIES = [

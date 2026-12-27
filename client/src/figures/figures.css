@@ -1,0 +1,85 @@
+.exam-figure-container {
+  margin: 10px 0;
+  width: 100%;
+  max-width: 6cm;
+  color: #111111;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.exam-figure-svg {
+  display: block;
+  width: 100%;
+  max-width: 6cm;
+  height: auto;
+  font-family: Georgia, "Times New Roman", Times, serif;
+  fill: #111111;
+}
+
+.exam-frequency-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.exam-frequency-table {
+  width: 100%;
+  max-width: 6cm;
+  border-collapse: collapse;
+  font-family: Georgia, "Times New Roman", Times, serif;
+  font-size: 0.8rem;
+  color: #111111;
+  background: #ffffff;
+}
+
+.exam-frequency-table caption {
+  caption-side: top;
+  text-align: left;
+  font-weight: 700;
+  margin-bottom: 4px;
+  font-size: 0.8rem;
+}
+
+.exam-frequency-table th,
+.exam-frequency-table td {
+  border: 1px solid #111111;
+  padding: 4px 6px;
+  text-align: center;
+}
+
+.exam-frequency-table th {
+  background: #f2f2f2;
+  font-weight: 700;
+}
+
+.exam-figure-unavailable {
+  width: 100%;
+  max-width: 6cm;
+  padding: 10px 12px;
+  border: 1.5px dashed #111111;
+  background: #f7f7f7;
+  color: #111111;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.exam-figure-unavailable-flag {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 1px 6px;
+  border: 1px solid #111111;
+  font-weight: 700;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@media print {
+  .exam-figure-container,
+  .exam-figure-svg,
+  .exam-frequency-table,
+  .exam-figure-unavailable {
+    max-width: 6cm !important;
+  }
+}

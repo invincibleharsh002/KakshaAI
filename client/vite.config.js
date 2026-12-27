@@ -5,6 +5,12 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
+    allowedHosts: [
+      'lib-drink-advancement-ranking.trycloudflare.com',
+    ],
+    fs: {
+      allow: ['..'],
+    },
     proxy: {
       '/api': 'http://localhost:5000',
     },

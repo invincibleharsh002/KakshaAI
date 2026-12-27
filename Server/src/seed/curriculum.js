@@ -501,8 +501,12 @@ export const SEED_QUESTIONS = [
     type: "vsa",
     stem: "In $\\triangle PQR$, a line parallel to $QR$ meets $PQ$ at $M$ and $PR$ at $N$. If $PM = 3\\text{ cm}$, $MQ = 4.5\\text{ cm}$, and $PN = 2.4\\text{ cm}$, find $NR$.",
     figureSpec: {
-      type: "triangle_bpt",
-      params: { top: "P", left: "Q", right: "R", cutLeft: "M", cutRight: "N", caption: "MN || QR in triangle PQR" },
+      type: "similarTriangles",
+      params: {
+        variant: "parallelLine",
+        labels: ["P", "Q", "R", "M", "N"],
+        sideLabels: { leftTop: "3 cm", leftBottom: "4.5 cm", rightTop: "2.4 cm" },
+      },
     },
     options: [],
     answerKey: "$3.6\\text{ cm}$",
@@ -534,8 +538,12 @@ export const SEED_QUESTIONS = [
     type: "la",
     stem: "State and prove the Basic Proportionality Theorem (Thales' Theorem). Using it, show that a line drawn through the midpoint of one side of a triangle parallel to another side bisects the third side.",
     figureSpec: {
-      type: "triangle_bpt",
-      params: { top: "A", left: "B", right: "C", cutLeft: "D", cutRight: "E", caption: "DE || BC in triangle ABC" },
+      type: "similarTriangles",
+      params: {
+        variant: "parallelLine",
+        labels: ["A", "B", "C", "D", "E"],
+        sideLabels: {},
+      },
     },
     options: [],
     answerKey: "Proof using equal-base/same-parallel triangle areas, then substituting $AD = DB$ to obtain $AE = EC$.",
@@ -668,8 +676,14 @@ export const SEED_QUESTIONS = [
     type: "vsa",
     stem: "A vertical pole of height $12\\text{ m}$ casts a shadow of length $4\\sqrt{3}\\text{ m}$ on level ground. Find the angle of elevation of the sun.",
     figureSpec: {
-      type: "right_triangle",
-      params: { heightLabel: "12 m", baseLabel: "4√3 m", angleLabel: "θ", caption: "Pole and shadow right triangle" },
+      type: "heightsDistances",
+      params: {
+        angle: 60,
+        kind: "elevation",
+        structure: "lampPost",
+        labels: ["A", "B", "C"],
+        knownSides: { height: "12 m", base: "4√3 m" },
+      },
     },
     options: [],
     answerKey: "$60^\\circ$",
@@ -696,8 +710,15 @@ export const SEED_QUESTIONS = [
       passage:
         "A surveyor stands on level ground facing a vertical communication mast of height $h$ metres. From observation point $A$, the angle of elevation to the top of the mast is $30^\\circ$. After walking $40\\text{ m}$ directly toward the base of the mast to point $B$, the angle of elevation becomes $60^\\circ$.",
       figureSpec: {
-        type: "elevation_two_points",
-        params: { heightLabel: "h", stepLabel: "40 m", angle1: "30°", angle2: "60°", caption: "Surveyor observing mast from A and B" },
+        type: "heightsDistances",
+        params: {
+          angle: 30,
+          secondAngle: 60,
+          kind: "elevation",
+          structure: "tower",
+          labels: ["P", "Q", "A", "B"],
+          knownSides: { height: "h", step: "40 m" },
+        },
       },
       subParts: [
         {
@@ -779,8 +800,12 @@ export const SEED_QUESTIONS = [
     type: "sa",
     stem: "From a point $T$ at distance $17\\text{ cm}$ from the centre $O$ of a circle of radius $8\\text{ cm}$, two tangents $TA$ and $TB$ are drawn. Find the perimeter of quadrilateral $OATB$.",
     figureSpec: {
-      type: "circle_tangents",
-      params: { center: "O", external: "T", p1: "A", p2: "B", radiusLabel: "8 cm", distLabel: "17 cm", caption: "Tangents TA and TB from external point T" },
+      type: "circleTangents",
+      params: {
+        labels: { center: "O", external: "T", tangent1: "A", tangent2: "B" },
+        showCentre: true,
+        showChord: false,
+      },
     },
     options: [],
     answerKey: "$46\\text{ cm}$",
@@ -808,8 +833,13 @@ export const SEED_QUESTIONS = [
     type: "vsa",
     stem: "Calculate the area of a sector of a circle of radius $14\\text{ cm}$ whose central angle is $45^\\circ$ (take $\\pi = \\frac{22}{7}$).",
     figureSpec: {
-      type: "sector",
-      params: { radiusLabel: "14 cm", angleLabel: "45°", caption: "Circular sector with central angle 45°" },
+      type: "circleSectorSegment",
+      params: {
+        radius: 14,
+        angle: 45,
+        shade: "sector",
+        labels: { center: "O", p1: "A", p2: "B" },
+      },
     },
     options: [],
     answerKey: "$77\\text{ cm}^2$",
@@ -857,8 +887,11 @@ export const SEED_QUESTIONS = [
     type: "la",
     stem: "A storage silo is formed by a right circular cylinder of radius $3.5\\text{ m}$ and height $8\\text{ m}$ surmounted by a hemisphere of the same radius. Find its total internal volume and outer curved surface area (take $\\pi = \\frac{22}{7}$).",
     figureSpec: {
-      type: "composite_solid",
-      params: { shape: "cylinder_hemisphere", radiusLabel: "3.5 m", heightLabel: "8 m", caption: "Cylinder surmounted by hemisphere" },
+      type: "combinedSolid",
+      params: {
+        kind: "cylinderHemisphere",
+        dimensions: { radius: "3.5 m", height: "8 m" },
+      },
     },
     options: [],
     answerKey: "Volume $\\approx 397.83\\text{ m}^3$; Outer curved surface area $= 253\\text{ m}^2$.",
@@ -896,8 +929,11 @@ export const SEED_QUESTIONS = [
       passage:
         "A design workshop moulds decorative metallic paperweights by mounting a solid right circular cone of radius $3\\text{ cm}$ and height $4\\text{ cm}$ directly atop a solid right circular cylinder of the same radius $3\\text{ cm}$ and height $6\\text{ cm}$.",
       figureSpec: {
-        type: "composite_solid",
-        params: { shape: "cylinder_cone", radiusLabel: "3 cm", heightLabel: "6 cm", topHeightLabel: "4 cm", caption: "Cone mounted on cylinder paperweight" },
+        type: "combinedSolid",
+        params: {
+          kind: "coneHemisphere",
+          dimensions: { radius: "3 cm", coneHeight: "4 cm" },
+        },
       },
       subParts: [
         {

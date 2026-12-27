@@ -39,7 +39,7 @@ const SCIENCE_CHAPTERS = [
 function buildWeightedChapterPlan(payload, totalQuestions) {
   const catalog =
     payload.subject === "Mathematics"
-      ? CLASS_10_MATHS_CHAPTERS.filter((ch) => ch.number !== 11) // Constructions rationalized in CBSE
+      ? CLASS_10_MATHS_CHAPTERS
       : SCIENCE_CHAPTERS;
 
   const configured = (payload.chapterWeightages || []).filter(

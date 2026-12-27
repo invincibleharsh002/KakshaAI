@@ -9,6 +9,7 @@ import {
   SUBPART_LABELS,
 } from "../models/Question.model.js";
 import { BLOOM_LEVELS, CBSE_MATHS_UNITS } from "../models/Topic.model.js";
+import { figureSpecSchema as sharedFigureSpecSchema } from "./figureSpec.validator.js";
 import { validateQuestionQuality } from "./questionQuality.validator.js";
 
 const objectIdString = z
@@ -18,12 +19,7 @@ const objectIdString = z
     message: "Must be a valid MongoDB ObjectId.",
   });
 
-const figureSpecSchema = z
-  .object({
-    type: z.string().trim().min(1).max(80),
-    params: z.record(z.string(), z.unknown()).optional().default({}),
-  })
-  .optional();
+const figureSpecSchema = sharedFigureSpecSchema.optional();
 
 const optionObjectSchema = z.object({
   key: z.enum(OPTION_KEYS),
@@ -172,6 +168,37 @@ export const preboardBlueprintSchema = z.object({
   durationMinutes: z.coerce.number().int().min(30).max(300).optional(),
   sections: z.array(preboardSectionSchema).min(1).max(10),
   enforceSpreadRules: z.boolean().optional(),
+});
+
+export const generateQuestionsSchema = z
+  .object({
+    chapterNo: z.coerce.number().int().min(1).max(14),
+    type: z.enum(QUESTION_TYPES),
+    marks: z.coerce.number().int().min(1).max(5),
+    bloomLevel: z.enum(BLOOM_LEVELS).default("Apply"),
+    competencyBased: z.boolean().optional().default(false),
+    count: z.coerce.number().int().min(1).max(5).default(2),
+  })
+  .strict();
+
+export const updateQuestionSchema = z.object({
+  stem: z.string().trim().min(1).max(4000).optional(),
+  options: z.array(optionObjectSchema).max(4).optional(),
+  answerKey: z.string().trim().min(1).max(3000).optional(),
+  solutionSteps: z.array(z.string().trim().min(1).max(1000)).optional(),
+  markingScheme: z.array(markingStepSchema).optional(),
+  assertion: z.string().trim().max(1500).optional(),
+  reason: z.string().trim().max(1500).optional(),
+  caseStudy: caseStudyObjectSchema,
+  alternative: alternativeObjectSchema,
+  figureSpec: figureSpecSchema.nullable(),
+  competencyBased: z.boolean().optional(),
+  difficulty: z.enum(QUESTION_DIFFICULTIES).optional(),
+  bloomLevel: z.enum(BLOOM_LEVELS).optional(),
+});
+
+export const rejectQuestionSchema = z.object({
+  reason: z.string().trim().max(500).optional().default("Rejected during teacher review."),
 });
 
 export function validateObjectId(id) {
