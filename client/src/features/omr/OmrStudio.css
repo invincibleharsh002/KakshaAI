@@ -1,0 +1,171 @@
+.omr-studio-page {
+  display: grid;
+  gap: 20px;
+}
+
+.omr-hero {
+  padding: 24px 26px;
+  border-radius: var(--radius-xl);
+  background: var(--bg-hero);
+  border: 1px solid var(--border-hero);
+}
+
+.omr-kicker {
+  margin: 0 0 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-sage);
+}
+
+.omr-hero h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 2.8vw, 2.25rem);
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+
+.omr-hero p {
+  margin: 8px 0 0;
+  max-width: 70ch;
+  color: var(--ink-secondary);
+  font-size: 0.92rem;
+}
+
+.omr-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.omr-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.omr-field {
+  display: grid;
+  gap: 4px;
+}
+
+.omr-field label {
+  font-size: 0.74rem;
+  font-weight: 650;
+  color: var(--ink-secondary);
+}
+
+.omr-field input,
+.omr-field select {
+  min-height: 38px;
+  width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  padding: 0 10px;
+  color: var(--ink-body);
+  font-size: 0.86rem;
+}
+
+.omr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.omr-review-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 420px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.omr-overlay-stage {
+  position: relative;
+  width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.omr-overlay-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.omr-overlay-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.omr-review-list {
+  display: grid;
+  gap: 8px;
+  max-height: 520px;
+  overflow: auto;
+}
+
+.omr-q-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  font-size: 0.84rem;
+}
+
+.omr-q-row.flagged {
+  border-color: var(--status-warning-border);
+  background: var(--status-warning-bg);
+}
+
+.omr-fix-pills {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.omr-fix-pill {
+  min-width: 28px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--ink-body);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.omr-fix-pill.active {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--ink-on-dark);
+}
+
+.omr-sheet-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 980px) {
+  .omr-grid,
+  .omr-review-layout {
+    grid-template-columns: 1fr;
+  }
+}

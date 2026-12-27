@@ -7,6 +7,7 @@ import morgan from "morgan";
 import curriculumRoutes from "./routes/curriculum.routes.js";
 import healthRoutes from "./routes/health.routes.js";
 import knowledgeRoutes from "./routes/knowledge.routes.js";
+import omrRoutes from "./routes/omr.routes.js";
 import papersRoutes from "./routes/papers.routes.js";
 import preboardRoutes from "./routes/preboard.routes.js";
 import samplePapersRoutes from "./routes/samplePapers.routes.js";
@@ -36,6 +37,7 @@ app.use("/api/knowledge", knowledgeRoutes);
 app.use("/api/papers", papersRoutes);
 app.use("/api/sample-papers", samplePapersRoutes);
 app.use("/api", preboardRoutes);
+app.use("/api", omrRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

@@ -7,6 +7,7 @@ import {
   FilePenLine,
   FileSpreadsheet,
   LayoutDashboard,
+  ScanLine,
   Search,
   Shapes,
   Sparkles,
@@ -89,6 +90,13 @@ export const NAV_SECTIONS = [
         title: 'Chapter-Wise & Unit Test Builder',
         description: 'Pick chapters and presets with live subtopic coverage & shortfalls',
         icon: FileSpreadsheet,
+      },
+      {
+        to: '/omr',
+        label: 'OMR Studio',
+        title: 'OMR Generator & Browser Reader',
+        description: 'Print A4 OMR sheets, scan photos locally, and export scored CSVs',
+        icon: ScanLine,
       },
       {
         to: '/preboard-paper',

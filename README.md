@@ -157,13 +157,35 @@ Or run `npm run start:local` from the repository root to launch both together.
 
 ```bash
 # From Server/
-npm test                              # Runs all unit tests (validators, chunker, figures, blueprint, conformance)
+npm test                              # Runs all unit tests (validators, chunker, figures, blueprint, conformance, OMR)
 npm run check:paper <assessmentId>    # Verifies a generated paper against cbseMathBlueprint.js (exits non-zero on failure)
+npm run omr:selftest                  # Synthetic OMR accuracy benchmark (target >= 99% on rotated/skewed/noisy sheets)
 
 # From client/
 npm run lint                          # Oxlint check
 npm run build                         # Production Vite build
 ```
+
+---
+
+## OMR Sheet Generator & Browser Reader (`/omr`)
+
+KakshaAI includes an end-to-end OMR workflow for objective questions (MCQ & Assertion-Reason, 4 options `A–D`, up to 60 questions):
+
+- **Single-Source-of-Truth Layout (`Server/src/omr/layout.js`):** A4 (`210 mm × 297 mm`) coordinates in millimetres — four `10 mm` solid corner fiducial squares, `4.5 mm` bubbles at `7 mm` row pitch (up to 3 columns), 6-digit roll-number grid (`0–9`), set-code bubbles (`A–D`), and a QR region encoding `{ assessmentId, layoutVersion, setCode }`. Persisted on the `Assessment` document so generator and reader share identical geometry.
+- **Multi-Set PDF & Answer Key Generator:** `POST /api/assessments/:id/omr` outputs a high-contrast black-and-white A4 PDF (`pdf-lib` + `qrcode`). Sets `B`, `C`, and `D` deterministically shuffle MCQ option orders while keeping Assertion-Reason options fixed and storing the exact mapping for `GET /api/assessments/:id/omr/key`.
+- **On-Device Browser OMR Reader:** Runs locally in the teacher's browser using OpenCV.js (with a deterministic JS fallback in `shared/omrReaderCore.js`), `pdfjs-dist` (multi-page PDF scans), and `jsQR`. Student sheet images never leave the teacher's device and are cleared from browser memory after scoring unless the teacher opts in.
+- **Privacy & Analytics:** `POST /api/assessments/:id/omr/score` stores per-question results in `Response` using a pseudonymous `studentId = SHA-256(rollNumber + ":" + classSalt)` (no student names or images stored), supports negative marking and blank-as-zero rules, exports formula-safe class CSVs (`GET /api/assessments/:id/omr/results.csv`), and feeds class/question/chapter analytics (`GET /api/assessments/:id/omr/analytics`).
+
+### OMR Printing Instructions (Important)
+
+To keep fiducial and bubble coordinates exact for optical scanning:
+
+1. **Paper Size:** Select **A4 (`210 mm × 297 mm`)**, Portrait orientation.
+2. **Scale:** Set print scaling to **100% / Actual Size**. **Do NOT use "Fit to Page", "Shrink to Fit", or "Fit to Printable Area"** — scaling distorts bubble alignment relative to the layout coordinates.
+3. **Color & Contrast:** Print in **Black & White / Monochrome** at standard or high contrast (`≥ 300 DPI`). Ensure all four `10 mm` solid black corner squares print crisply without clipping.
+4. **Student Filling:** Instruct students to use a **black or blue ballpoint pen** and fill bubbles completely without stray marks outside the circle.
+5. **Scanning / Photography:** Place the sheet flat on a contrasting surface under even lighting, keeping all 4 corner squares visible inside the frame.
 
 ---
 

@@ -1,0 +1,591 @@
+import { useEffect, useState } from 'react'
+import { CheckCircle2, Download, FileSpreadsheet, Printer, ScanLine, Upload } from 'lucide-react'
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  CardBody,
+  CardHeader,
+} from '../../components/common'
+import { normalizeApiError } from '../../services/api.js'
+import {
+  downloadOmrAnswerKeyPdf,
+  downloadOmrPdf,
+  downloadOmrResultsCsv,
+  fetchOmrAnalytics,
+  fetchOmrConfig,
+  scoreOmrBatchApi,
+} from './omrApi.js'
+import { loadOpenCvScript, scanOmrFilesInBrowser } from './omrScanner.js'
+import './OmrStudio.css'
+
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+export default function OmrStudioPage() {
+  const [assessmentId, setAssessmentId] = useState('')
+  const [setCode, setSetCode] = useState('A')
+  const [schoolName, setSchoolName] = useState('KakshaAI Model School')
+  const [omrConfig, setOmrConfig] = useState(null)
+  const [openCvReady, setOpenCvReady] = useState(false)
+
+  const [sheets, setSheets] = useState([])
+  const [activeSheetIdx, setActiveSheetIdx] = useState(0)
+  const [showFlaggedOnly, setShowFlaggedOnly] = useState(false)
+
+  const [classSalt, setClassSalt] = useState('class10-secA-2026')
+  const [negativeMarking, setNegativeMarking] = useState(0)
+  const [blankCountsAsZero, setBlankCountsAsZero] = useState(true)
+  const [retainImages, setRetainImages] = useState(false)
+
+  const [scoreSummary, setScoreSummary] = useState(null)
+  const [analytics, setAnalytics] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [banner, setBanner] = useState(null)
+
+  useEffect(() => {
+    loadOpenCvScript().then((ok) => setOpenCvReady(ok))
+  }, [])
+
+  const handleLoadConfig = async () => {
+    if (!assessmentId.trim()) {
+      setBanner({ tone: 'danger', text: 'Enter an Assessment ID first.' })
+      return
+    }
+    setLoading(true)
+    setBanner(null)
+    try {
+      const cfg = await fetchOmrConfig(assessmentId.trim())
+      setOmrConfig(cfg)
+      setBanner({
+        tone: 'success',
+        text: `Loaded OMR layout (${cfg.layout.config.questionCount} objective questions, Sets: ${Object.keys(cfg.sets || {}).join(', ')}).`,
+      })
+    } catch (err) {
+      const norm = normalizeApiError(err, 'Could not load OMR config for assessment.')
+      setBanner({ tone: 'danger', text: norm.message })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleDownloadOmrPdf = async () => {
+    if (!assessmentId.trim()) return
+    setLoading(true)
+    setBanner(null)
+    try {
+      const blob = await downloadOmrPdf(assessmentId.trim(), {
+        setCode,
+        schoolName,
+        rollDigits: 6,
+      })
+      triggerBlobDownload(blob, `OMR-${assessmentId.trim()}-Set-${setCode}.pdf`)
+      const cfg = await fetchOmrConfig(assessmentId.trim())
+      setOmrConfig(cfg)
+      setBanner({
+        tone: 'success',
+        text: `Downloaded A4 OMR sheet for Set ${setCode}. Print at 100% scale (no Fit to Page).`,
+      })
+    } catch (err) {
+      const norm = normalizeApiError(err, 'OMR PDF generation failed.')
+      setBanner({ tone: 'danger', text: norm.message })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleDownloadKeyPdf = async () => {
+    if (!assessmentId.trim()) return
+    setLoading(true)
+    try {
+      const blob = await downloadOmrAnswerKeyPdf(assessmentId.trim(), setCode)
+      triggerBlobDownload(blob, `OMR-AnswerKey-${assessmentId.trim()}-Set-${setCode}.pdf`)
+    } catch (err) {
+      const norm = normalizeApiError(err, 'Answer Key PDF download failed.')
+      setBanner({ tone: 'danger', text: norm.message })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleBatchUpload = async (event) => {
+    const fileList = Array.from(event.target.files || [])
+    if (fileList.length === 0) return
+    if (!omrConfig?.layout) {
+      setBanner({ tone: 'danger', text: 'Load an Assessment OMR config before scanning sheets.' })
+      event.target.value = ''
+      return
+    }
+
+    setLoading(true)
+    setBanner(null)
+    try {
+      const scanned = await scanOmrFilesInBrowser(
+        fileList,
+        omrConfig.assessmentId,
+        omrConfig.layout,
+        fetchOmrConfig,
+      )
+      setSheets(scanned)
+      setActiveSheetIdx(0)
+      setScoreSummary(null)
+      setBanner({
+        tone: 'success',
+        text: `Scanned ${scanned.length} sheet(s) locally in browser (images never left your device). Review flagged questions below.`,
+      })
+    } catch (err) {
+      setBanner({ tone: 'danger', text: err.message || 'Scanning failed.' })
+    } finally {
+      setLoading(false)
+      event.target.value = ''
+    }
+  }
+
+  const fixAnswer = (sheetIdx, questionNumber, nextOption) => {
+    setSheets((curr) =>
+      curr.map((sheet, idx) => {
+        if (idx !== sheetIdx) return sheet
+        return {
+          ...sheet,
+          answers: sheet.answers.map((ans) =>
+            ans.questionNumber === questionNumber
+              ? {
+                  ...ans,
+                  marked: nextOption,
+                  status: nextOption ? 'marked' : 'blank',
+                  confidence: 1,
+                  flagged: false,
+                }
+              : ans,
+          ),
+        }
+      }),
+    )
+  }
+
+  const updateSheetMeta = (sheetIdx, field, value) => {
+    setSheets((curr) =>
+      curr.map((sheet, idx) => (idx === sheetIdx ? { ...sheet, [field]: value } : sheet)),
+    )
+  }
+
+  const handleScoreAndSave = async () => {
+    const validSheets = sheets.filter((s) => s.ok)
+    if (!omrConfig?.assessmentId || validSheets.length === 0) return
+
+    setLoading(true)
+    setBanner(null)
+    try {
+      const payload = {
+        classSalt,
+        negativeMarking: Number(negativeMarking) || 0,
+        blankCountsAsZero,
+        sheets: validSheets.map((s) => ({
+          rollNumber: s.rollNumber || '000000',
+          setCode: s.setCode || 'A',
+          answers: s.answers.map((a) => ({
+            questionNumber: a.questionNumber,
+            marked: a.marked || '',
+            status: a.status,
+            confidence: a.confidence,
+            flagged: Boolean(a.flagged),
+          })),
+          flags: s.flags || [],
+        })),
+      }
+      const res = await scoreOmrBatchApi(omrConfig.assessmentId, payload)
+      setScoreSummary(res)
+
+      // Privacy default: clear student sheet images from memory immediately after scoring
+      if (!retainImages) {
+        setSheets((curr) => curr.map((s) => ({ ...s, previewDataUrl: null })))
+      }
+
+      const analyticsRes = await fetchOmrAnalytics(omrConfig.assessmentId).catch(() => null)
+      if (analyticsRes) setAnalytics(analyticsRes)
+
+      setBanner({
+        tone: 'success',
+        text: `Scored and saved ${res.scoredCount} pseudonymous Response record(s) (Average: ${res.averageScore}).${!retainImages ? ' Student sheet images cleared from memory.' : ''}`,
+      })
+    } catch (err) {
+      const norm = normalizeApiError(err, 'Scoring failed.')
+      setBanner({ tone: 'danger', text: norm.message })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleExportCsv = async () => {
+    if (!omrConfig?.assessmentId) return
+    try {
+      const blob = await downloadOmrResultsCsv(omrConfig.assessmentId)
+      triggerBlobDownload(blob, `OMR-Results-${omrConfig.assessmentId}.csv`)
+    } catch (err) {
+      const norm = normalizeApiError(err, 'CSV export failed.')
+      setBanner({ tone: 'danger', text: norm.message })
+    }
+  }
+
+  const activeSheet = sheets[activeSheetIdx] || null
+
+  return (
+    <div className="omr-studio-page">
+      <section className="omr-hero">
+        <p className="omr-kicker">CLIENT-SIDE OMR GENERATOR &amp; EVALUATOR</p>
+        <h1>OMR Sheet Studio</h1>
+        <p>
+          Generate high-contrast A4 OMR sheets with corner fiducials, QR metadata, and shuffled
+          multi-set answer keys. Scan phone photos or PDFs directly in your browser ({openCvReady ? 'OpenCV.js active' : 'deterministic homography active'}) so student images never leave your device.
+        </p>
+      </section>
+
+      {banner && (
+        <AlertBanner
+          tone={banner.tone}
+          title={banner.tone === 'danger' ? 'Error' : 'Status'}
+          message={banner.text}
+        />
+      )}
+
+      <div className="omr-grid">
+        <Card>
+          <CardHeader>
+            <div>
+              <h2 className="section-card-title">1. Generate Print-Ready OMR &amp; Answer Key</h2>
+              <p className="section-card-subtitle">
+                Print at 100% scale (no &ldquo;Fit to Page&rdquo;) for accurate bubble alignment
+              </p>
+            </div>
+          </CardHeader>
+          <CardBody>
+            <div className="omr-form-row">
+              <div className="omr-field">
+                <label htmlFor="omr-assessment-id">Assessment ID</label>
+                <input
+                  id="omr-assessment-id"
+                  type="text"
+                  placeholder="Paste Assessment ObjectId..."
+                  value={assessmentId}
+                  onChange={(e) => setAssessmentId(e.target.value)}
+                />
+              </div>
+              <div className="omr-field">
+                <label htmlFor="omr-set-code">Set Code</label>
+                <select
+                  id="omr-set-code"
+                  value={setCode}
+                  onChange={(e) => setSetCode(e.target.value)}
+                >
+                  <option value="A">Set A (Base)</option>
+                  <option value="B">Set B (Shuffled)</option>
+                  <option value="C">Set C (Shuffled)</option>
+                  <option value="D">Set D (Shuffled)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="omr-field">
+              <label htmlFor="omr-school">School / Exam Header</label>
+              <input
+                id="omr-school"
+                type="text"
+                value={schoolName}
+                onChange={(e) => setSchoolName(e.target.value)}
+              />
+            </div>
+
+            <div className="omr-actions">
+              <Button variant="secondary" onClick={handleLoadConfig} loading={loading}>
+                Load Layout
+              </Button>
+              <Button
+                onClick={handleDownloadOmrPdf}
+                loading={loading}
+                disabled={!assessmentId.trim()}
+                icon={<Printer size={15} />}
+              >
+                Download OMR PDF
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={handleDownloadKeyPdf}
+                disabled={!assessmentId.trim()}
+                icon={<Download size={15} />}
+              >
+                Answer Key PDF
+              </Button>
+            </div>
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div>
+              <h2 className="section-card-title">2. Scan Sheets in Browser (Batch Upload)</h2>
+              <p className="section-card-subtitle">
+                JPG, PNG, or multi-page PDF — processed locally on your device
+              </p>
+            </div>
+          </CardHeader>
+          <CardBody>
+            <div className="omr-form-row">
+              <div className="omr-field">
+                <label htmlFor="omr-salt">Class Salt (for pseudonymous ID)</label>
+                <input
+                  id="omr-salt"
+                  type="text"
+                  value={classSalt}
+                  onChange={(e) => setClassSalt(e.target.value)}
+                />
+              </div>
+              <div className="omr-field">
+                <label htmlFor="omr-neg">Negative Marking</label>
+                <input
+                  id="omr-neg"
+                  type="number"
+                  min={0}
+                  max={2}
+                  step={0.25}
+                  value={negativeMarking}
+                  onChange={(e) => setNegativeMarking(Number(e.target.value))}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: '0.82rem', marginBottom: 12 }}>
+              <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                <input
+                  type="checkbox"
+                  checked={blankCountsAsZero}
+                  onChange={(e) => setBlankCountsAsZero(e.target.checked)}
+                />
+                Blank counts as zero
+              </label>
+              <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                <input
+                  type="checkbox"
+                  checked={retainImages}
+                  onChange={(e) => setRetainImages(e.target.checked)}
+                />
+                Keep preview images in browser after scoring
+              </label>
+            </div>
+
+            <div className="omr-actions">
+              <label className="ui-button ui-button-primary ui-button-md" style={{ cursor: 'pointer' }}>
+                <Upload size={15} /> Upload OMR Images / PDFs
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,application/pdf"
+                  multiple
+                  hidden
+                  onChange={handleBatchUpload}
+                />
+              </label>
+              {omrConfig && (
+                <Button
+                  variant="secondary"
+                  onClick={handleExportCsv}
+                  icon={<FileSpreadsheet size={15} />}
+                >
+                  Export Class CSV
+                </Button>
+              )}
+            </div>
+          </CardBody>
+        </Card>
+      </div>
+
+      {sheets.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div>
+              <h2 className="section-card-title">3. Review Detected Bubbles &amp; Score</h2>
+              <p className="section-card-subtitle">
+                Fix flagged questions in one click; confident bubbles are auto-accepted
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setShowFlaggedOnly((prev) => !prev)}
+              >
+                {showFlaggedOnly ? 'Show All Questions' : 'Show Flagged Only'}
+              </Button>
+              <Button
+                size="sm"
+                loading={loading}
+                onClick={handleScoreAndSave}
+                icon={<CheckCircle2 size={15} />}
+              >
+                Score &amp; Save ({sheets.filter((s) => s.ok).length})
+              </Button>
+            </div>
+          </CardHeader>
+          <CardBody>
+            <div className="omr-sheet-tabs">
+              {sheets.map((s, idx) => (
+                <button
+                  key={`${s.label}-${idx}`}
+                  type="button"
+                  className={`omr-fix-pill ${idx === activeSheetIdx ? 'active' : ''}`}
+                  onClick={() => setActiveSheetIdx(idx)}
+                >
+                  {s.label} {s.ok ? `(${s.flags.length} flags)` : '(Error)'}
+                </button>
+              ))}
+            </div>
+
+            {activeSheet && !activeSheet.ok && (
+              <AlertBanner tone="danger" title="Scan failed" message={activeSheet.error} />
+            )}
+
+            {activeSheet && activeSheet.ok && (
+              <div className="omr-review-layout">
+                <div>
+                  <div className="omr-form-row">
+                    <div className="omr-field">
+                      <label>Decoded Roll No.</label>
+                      <input
+                        type="text"
+                        value={activeSheet.rollNumber}
+                        onChange={(e) => updateSheetMeta(activeSheetIdx, 'rollNumber', e.target.value)}
+                      />
+                    </div>
+                    <div className="omr-field">
+                      <label>Set Code</label>
+                      <select
+                        value={activeSheet.setCode}
+                        onChange={(e) => updateSheetMeta(activeSheetIdx, 'setCode', e.target.value)}
+                      >
+                        <option value="A">A</option>
+                        <option value="B">B</option>
+                        <option value="C">C</option>
+                        <option value="D">D</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {activeSheet.previewDataUrl ? (
+                    <div className="omr-overlay-stage">
+                      <img src={activeSheet.previewDataUrl} alt="Perspective-corrected OMR sheet" />
+                      <svg
+                        className="omr-overlay-svg"
+                        viewBox={`0 0 ${activeSheet.layout.page.widthMm} ${activeSheet.layout.page.heightMm}`}
+                      >
+                        {activeSheet.answers.map((ans) =>
+                          (ans.bubbles || []).map((b) => {
+                            const isPicked = ans.marked.includes(b.key)
+                            if (!isPicked && !ans.flagged) return null
+                            const stroke = ans.flagged
+                              ? '#d97706'
+                              : isPicked
+                                ? '#16a34a'
+                                : 'transparent'
+                            return (
+                              <circle
+                                key={`${ans.questionNumber}-${b.key}`}
+                                cx={b.cx}
+                                cy={b.cy}
+                                r={b.r + 0.6}
+                                fill="none"
+                                stroke={stroke}
+                                strokeWidth="0.9"
+                              />
+                            )
+                          }),
+                        )}
+                      </svg>
+                    </div>
+                  ) : (
+                    <AlertBanner
+                      tone="info"
+                      title="Image cleared for privacy"
+                      message="Student sheet preview was removed from memory after scoring."
+                    />
+                  )}
+                </div>
+
+                <div className="omr-review-list">
+                  {activeSheet.answers
+                    .filter((a) => (!showFlaggedOnly ? true : a.flagged))
+                    .map((ans) => (
+                      <div
+                        key={ans.questionNumber}
+                        className={`omr-q-row ${ans.flagged ? 'flagged' : ''}`}
+                      >
+                        <div>
+                          <strong>Q{ans.questionNumber}</strong>{' '}
+                          <Badge tone={ans.flagged ? 'warning' : 'success'}>
+                            {ans.status === 'marked'
+                              ? `${ans.marked} (${Math.round(ans.confidence * 100)}%)`
+                              : ans.status}
+                          </Badge>
+                        </div>
+                        <div className="omr-fix-pills">
+                          {['A', 'B', 'C', 'D'].map((opt) => (
+                            <button
+                              key={opt}
+                              type="button"
+                              className={`omr-fix-pill ${ans.marked === opt ? 'active' : ''}`}
+                              onClick={() => fixAnswer(activeSheetIdx, ans.questionNumber, opt)}
+                            >
+                              {opt}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            className={`omr-fix-pill ${!ans.marked ? 'active' : ''}`}
+                            onClick={() => fixAnswer(activeSheetIdx, ans.questionNumber, '')}
+                          >
+                            Blank
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      )}
+
+      {scoreSummary && (
+        <Card>
+          <CardHeader>
+            <div>
+              <h2 className="section-card-title">4. Class Results &amp; Analytics</h2>
+              <p className="section-card-subtitle">
+                Saved {scoreSummary.scoredCount} pseudonymous responses · Average score:{' '}
+                {scoreSummary.averageScore}
+              </p>
+            </div>
+            <Badge tone="success">
+              <ScanLine size={12} style={{ marginRight: 4 }} /> Synced to Analytics
+            </Badge>
+          </CardHeader>
+          <CardBody>
+            {analytics?.chapterMastery?.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {analytics.chapterMastery.map((c) => (
+                  <Badge key={c.chapterNo} tone={c.accuracyPercent >= 70 ? 'success' : 'warning'}>
+                    Ch.{c.chapterNo}: {c.accuracyPercent}% ({c.correct}/{c.attempts})
+                  </Badge>
+                ))}
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      )}
+    </div>
+  )
+}

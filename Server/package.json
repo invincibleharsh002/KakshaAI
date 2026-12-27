@@ -16,6 +16,7 @@
     "migrate:mapping": "node scripts/migrateMapping.js",
     "audit:mapping": "node scripts/auditMapping.js",
     "check:paper": "node scripts/checkPaper.js",
+    "omr:selftest": "node scripts/omrSelftest.js",
     "test": "node --test tests/unit/*.test.js",
     "test:jest": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand"
   },
