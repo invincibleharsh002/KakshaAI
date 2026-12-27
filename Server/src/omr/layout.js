@@ -12,6 +12,13 @@ export const BUBBLE_DIAMETER_MM = 4.5;
 export const BUBBLE_RADIUS_MM = BUBBLE_DIAMETER_MM / 2;
 export const ROW_PITCH_MM = 7;
 export const OPTION_LETTERS = ["A", "B", "C", "D"];
+export const OPTION_TYPE_MAP = {
+  ABCD: ["A", "B", "C", "D"],
+  ABCDE: ["A", "B", "C", "D", "E"],
+  ABC: ["A", "B", "C"],
+  TF: ["T", "F"],
+  1234: ["1", "2", "3", "4"],
+};
 
 /**
  * Generates a deterministic A4 OMR layout specification in millimetres.
@@ -19,18 +26,25 @@ export const OPTION_LETTERS = ["A", "B", "C", "D"];
 export function buildOmrLayout({
   questionCount = 20,
   optionsPerQuestion = 4,
+  optionType = "ABCD",
   rollDigits = 6,
   setCodes = ["A", "B", "C", "D"],
 } = {}) {
   const qCount = Math.min(Math.max(Number(questionCount) || 20, 1), 60);
-  const optCount = Math.min(Math.max(Number(optionsPerQuestion) || 4, 2), 4);
+  const normalizedType = String(optionType || "ABCD").trim().toUpperCase();
+  const mappedLabels = OPTION_TYPE_MAP[normalizedType];
+  const optCount = mappedLabels
+    ? mappedLabels.length
+    : Math.min(Math.max(Number(optionsPerQuestion) || 4, 2), 5);
   const digits = Math.min(Math.max(Number(rollDigits) || 6, 4), 8);
   const sets =
     Array.isArray(setCodes) && setCodes.length > 0
       ? setCodes.slice(0, 4).map((s) => String(s).trim().toUpperCase().slice(0, 1))
       : ["A", "B", "C", "D"];
 
-  const optionLabels = OPTION_LETTERS.slice(0, optCount);
+  const optionLabels = mappedLabels
+    ? [...mappedLabels]
+    : ["A", "B", "C", "D", "E"].slice(0, optCount);
 
   // 4 solid corner fiducial squares (10 mm × 10 mm), inset 8 mm from page borders
   const inset = 8;
@@ -71,7 +85,7 @@ export function buildOmrLayout({
   };
 
   // Header & QR regions
-  const headerRegion = { x: 22, y: 10, width: 132, height: 32 };
+  const headerRegion = { x: 22, y: 10, width: 132, height: 34 };
   const qrRegion = { x: 158, y: 10, width: 30, height: 30 };
 
   // Roll number bubble grid (digits 0-9 per column)
@@ -135,7 +149,8 @@ export function buildOmrLayout({
   const colGapMm = 3;
   const gridStartX = 20;
   const gridStartY = 140;
-  const optionPitchMm = 9.2;
+  const optionPitchMm = optCount >= 5 ? 7.6 : 9.2;
+  const firstBubbleOffsetMm = optCount >= 5 ? 13.5 : 16;
 
   const answerRegion = {
     x: gridStartX,
@@ -157,7 +172,7 @@ export function buildOmrLayout({
 
     const bubbles = optionLabels.map((key, optIdx) => ({
       key,
-      cx: Number((colBaseX + 16 + optIdx * optionPitchMm).toFixed(2)),
+      cx: Number((colBaseX + firstBubbleOffsetMm + optIdx * optionPitchMm).toFixed(2)),
       cy,
       r: BUBBLE_RADIUS_MM,
       diameter: BUBBLE_DIAMETER_MM,
@@ -183,6 +198,7 @@ export function buildOmrLayout({
     config: {
       questionCount: qCount,
       optionsPerQuestion: optCount,
+      optionType: mappedLabels ? normalizedType : "ABCD",
       optionLabels,
       rollDigits: digits,
       setCodes: sets,

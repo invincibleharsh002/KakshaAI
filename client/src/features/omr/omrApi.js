@@ -1,5 +1,24 @@
 import { apiClient } from '../../services/api.js'
 
+export async function listOmrAssessments() {
+  const { data } = await apiClient.get('/omr/assessments')
+  return data.items || []
+}
+
+export async function downloadCustomOmrPdf(payload) {
+  const response = await apiClient.post('/omr/custom', payload, {
+    responseType: 'blob',
+  })
+  return response.data
+}
+
+export async function fetchCustomOmrLayout(payload) {
+  const { data } = await apiClient.post('/omr/custom', payload, {
+    params: { format: 'json' },
+  })
+  return data
+}
+
 export async function fetchOmrConfig(assessmentId) {
   const { data } = await apiClient.get(`/assessments/${assessmentId}/omr/config`)
   return data

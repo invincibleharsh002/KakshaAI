@@ -68,12 +68,29 @@ test("buildOmrSetMappings preserves Set A, shuffles MCQ options for Sets B-D, an
   }
 });
 
+test("buildOmrLayout supports custom question counts and option types (ABCDE, TF, 1234)", () => {
+  const tfLayout = buildOmrLayout({ questionCount: 15, optionType: "TF", rollDigits: 5 });
+  assert.equal(tfLayout.config.questionCount, 15);
+  assert.deepEqual(tfLayout.config.optionLabels, ["T", "F"]);
+  assert.equal(tfLayout.answerRegion.questions[0].bubbles.length, 2);
+
+  const fiveOptLayout = buildOmrLayout({ questionCount: 45, optionType: "ABCDE" });
+  assert.equal(fiveOptLayout.config.questionCount, 45);
+  assert.deepEqual(fiveOptLayout.config.optionLabels, ["A", "B", "C", "D", "E"]);
+  assert.equal(fiveOptLayout.answerRegion.questions[0].bubbles.length, 5);
+});
+
 test("generateOmrPdfBuffer and generateAnswerKeyPdfBuffer emit valid PDF buffers", async () => {
-  const layout = buildOmrLayout({ questionCount: 10 });
+  const layout = buildOmrLayout({ questionCount: 10, optionType: "ABCD" });
   const omrBuf = await generateOmrPdfBuffer({
     assessmentId: "65f000000000000000000001",
     title: "Unit Test 1",
     schoolName: "KakshaAI Demo School",
+    subjectName: "Mathematics (Standard)",
+    classSection: "Class X - A",
+    assessmentNumber: "UT-01",
+    totalMarks: 20,
+    examDate: "2026-12-27",
     layout,
     setCode: "A",
   });

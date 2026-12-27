@@ -13,6 +13,7 @@ import {
 } from "../omr/omrScoring.service.js";
 import { writeAudit } from "../services/audit/audit.service.js";
 import {
+  customOmrBodySchema,
   generateOmrBodySchema,
   scoreOmrBatchSchema,
 } from "../validators/omr.validator.js";
@@ -24,39 +25,123 @@ function createHttpError(statusCode, message) {
   return err;
 }
 
-async function ensureAssessmentOmrSetup(assessment, { rollDigits = 6, setCodes = ["A", "B", "C", "D"] } = {}) {
+export async function listOmrAssessments(_req, res, next) {
+  try {
+    const docs = await Assessment.find({})
+      .sort({ createdAt: -1 })
+      .limit(30)
+      .populate({ path: "questionIds", select: "_id type marks" })
+      .lean();
+
+    const items = docs.map((doc) => {
+      const objectiveCount = (doc.questionIds || []).filter(
+        (q) => q && (q.type === "mcq" || q.type === "assertion_reason"),
+      ).length;
+      return {
+        id: String(doc._id),
+        title: doc.title || "Untitled Assessment",
+        subject: doc.subject || "Mathematics (Standard)",
+        totalMarks: doc.totalMarks || 0,
+        objectiveCount,
+        createdAt: doc.createdAt,
+      };
+    });
+
+    return res.json({ items });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function generateCustomOmrSheet(req, res, next) {
+  try {
+    const parsed = customOmrBodySchema.safeParse(req.body || {});
+    if (!parsed.success) throw createHttpError(400, formatZodError(parsed.error));
+
+    const data = parsed.data;
+    const setCodes = data.setCodes || ["A", "B", "C", "D"];
+    const layout = buildOmrLayout({
+      questionCount: data.questionCount,
+      optionType: data.optionType,
+      rollDigits: data.rollDigits,
+      setCodes,
+    });
+
+    const customId = `CUSTOM-${data.assessmentNumber || "SHEET"}`;
+    if (req.query.format === "json") {
+      return res.json({
+        assessmentId: customId,
+        title: data.title,
+        setCode: data.setCode,
+        layout,
+      });
+    }
+
+    const pdfBuffer = await generateOmrPdfBuffer({
+      assessmentId: customId,
+      title: data.title,
+      schoolName: data.schoolName,
+      subjectName: data.subjectName,
+      classSection: data.classSection,
+      assessmentNumber: data.assessmentNumber,
+      totalMarks: data.totalMarks,
+      examDate: data.examDate,
+      layout,
+      setCode: data.setCode,
+    });
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="OMR-Custom-${data.questionCount}Q-${data.optionType}-Set-${data.setCode}.pdf"`,
+    );
+    return res.send(pdfBuffer);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+async function ensureAssessmentOmrSetup(
+  assessment,
+  { rollDigits = 6, setCodes = ["A", "B", "C", "D"], questionCount: customCount, optionType = "ABCD" } = {},
+) {
   const objectiveQuestions = (assessment.questionIds || []).filter(
     (q) => q && (q.type === "mcq" || q.type === "assertion_reason"),
   );
 
-  if (objectiveQuestions.length === 0) {
+  if (objectiveQuestions.length === 0 && !customCount) {
     throw createHttpError(
       422,
       "This assessment has no objective (MCQ / Assertion-Reason) questions for OMR generation.",
     );
   }
 
-  const questionCount = Math.min(objectiveQuestions.length, 60);
+  const questionCount = Math.min(customCount || objectiveQuestions.length, 60);
   const layout =
     assessment.omrLayout &&
     assessment.omrLayout.config?.questionCount === questionCount &&
-    assessment.omrLayout.config?.rollDigits === rollDigits
+    assessment.omrLayout.config?.rollDigits === rollDigits &&
+    assessment.omrLayout.config?.optionType === optionType
       ? assessment.omrLayout
       : buildOmrLayout({
           questionCount,
-          optionsPerQuestion: 4,
+          optionType,
           rollDigits,
           setCodes,
         });
 
   const sets =
-    assessment.omrSets && Object.keys(assessment.omrSets).length >= setCodes.length
-      ? assessment.omrSets
-      : buildOmrSetMappings(
-          String(assessment._id),
-          objectiveQuestions.slice(0, questionCount),
-          setCodes,
-        );
+    objectiveQuestions.length > 0
+      ? assessment.omrSets &&
+        Object.keys(assessment.omrSets).length >= setCodes.length &&
+        assessment.omrSets.A?.questionCount === Math.min(objectiveQuestions.length, questionCount)
+        ? assessment.omrSets
+        : buildOmrSetMappings(
+            String(assessment._id),
+            objectiveQuestions.slice(0, questionCount),
+            setCodes,
+          )
+      : {};
 
   assessment.omrLayout = layout;
   assessment.omrSets = sets;
@@ -85,6 +170,8 @@ export async function generateOmrSheet(req, res, next) {
     const { layout, sets } = await ensureAssessmentOmrSetup(assessment, {
       rollDigits: parsed.data.rollDigits,
       setCodes,
+      questionCount: parsed.data.questionCount,
+      optionType: parsed.data.optionType,
     });
 
     const requestedSet = parsed.data.setCode;
@@ -102,6 +189,11 @@ export async function generateOmrSheet(req, res, next) {
       assessmentId: String(assessment._id),
       title: assessment.title,
       schoolName: parsed.data.schoolName,
+      subjectName: parsed.data.subjectName || assessment.subject || "Mathematics (Standard)",
+      classSection: parsed.data.classSection,
+      assessmentNumber: parsed.data.assessmentNumber,
+      totalMarks: parsed.data.totalMarks !== "" ? parsed.data.totalMarks : assessment.totalMarks || "",
+      examDate: parsed.data.examDate,
       layout,
       setCode: requestedSet,
     });

@@ -10,11 +10,14 @@ import {
 } from '../../components/common'
 import { normalizeApiError } from '../../services/api.js'
 import {
+  downloadCustomOmrPdf,
   downloadOmrAnswerKeyPdf,
   downloadOmrPdf,
   downloadOmrResultsCsv,
+  fetchCustomOmrLayout,
   fetchOmrAnalytics,
   fetchOmrConfig,
+  listOmrAssessments,
   scoreOmrBatchApi,
 } from './omrApi.js'
 import { loadOpenCvScript, scanOmrFilesInBrowser } from './omrScanner.js'
@@ -29,10 +32,33 @@ function triggerBlobDownload(blob, filename) {
   URL.revokeObjectURL(url)
 }
 
+const OBJECT_ID_REGEX = /^[a-f0-9]{24}$/i
+
+const OPTION_TYPE_CHOICES = [
+  { value: 'ABCD', label: '4 Options (A, B, C, D)' },
+  { value: 'ABCDE', label: '5 Options (A, B, C, D, E)' },
+  { value: 'ABC', label: '3 Options (A, B, C)' },
+  { value: 'TF', label: 'True / False (T, F)' },
+  { value: '1234', label: 'Numeric (1, 2, 3, 4)' },
+]
+
 export default function OmrStudioPage() {
+  const [generatorMode, setGeneratorMode] = useState('custom')
+  const [savedAssessments, setSavedAssessments] = useState([])
   const [assessmentId, setAssessmentId] = useState('')
-  const [setCode, setSetCode] = useState('A')
+
+  // Sheet header & custom layout configuration
   const [schoolName, setSchoolName] = useState('KakshaAI Model School')
+  const [subjectName, setSubjectName] = useState('Mathematics (Standard)')
+  const [classSection, setClassSection] = useState('Class X - A')
+  const [assessmentNumber, setAssessmentNumber] = useState('UT-01')
+  const [totalMarks, setTotalMarks] = useState('20')
+  const [examDate, setExamDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [questionCount, setQuestionCount] = useState(20)
+  const [optionType, setOptionType] = useState('ABCD')
+  const [rollDigits, setRollDigits] = useState(6)
+  const [setCode, setSetCode] = useState('A')
+
   const [omrConfig, setOmrConfig] = useState(null)
   const [openCvReady, setOpenCvReady] = useState(false)
 
@@ -51,25 +77,64 @@ export default function OmrStudioPage() {
   const [banner, setBanner] = useState(null)
 
   useEffect(() => {
-    loadOpenCvScript().then((ok) => setOpenCvReady(ok))
+    let active = true
+    loadOpenCvScript().then((ok) => {
+      if (active) setOpenCvReady(ok)
+    })
+    listOmrAssessments()
+      .then((items) => {
+        if (active) setSavedAssessments(items)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
   }, [])
 
+  const buildSheetPayload = () => ({
+    setCode,
+    schoolName: schoolName.trim() || 'KakshaAI Model School',
+    subjectName: subjectName.trim() || 'Mathematics (Standard)',
+    classSection: classSection.trim(),
+    assessmentNumber: assessmentNumber.trim(),
+    totalMarks: totalMarks === '' ? '' : Number(totalMarks),
+    examDate: examDate.trim(),
+    questionCount: Math.min(60, Math.max(1, Number(questionCount) || 20)),
+    optionType,
+    rollDigits: Math.min(8, Math.max(4, Number(rollDigits) || 6)),
+  })
+
   const handleLoadConfig = async () => {
-    if (!assessmentId.trim()) {
-      setBanner({ tone: 'danger', text: 'Enter an Assessment ID first.' })
-      return
-    }
     setLoading(true)
     setBanner(null)
     try {
-      const cfg = await fetchOmrConfig(assessmentId.trim())
-      setOmrConfig(cfg)
-      setBanner({
-        tone: 'success',
-        text: `Loaded OMR layout (${cfg.layout.config.questionCount} objective questions, Sets: ${Object.keys(cfg.sets || {}).join(', ')}).`,
-      })
+      if (generatorMode === 'custom') {
+        const cfg = await fetchCustomOmrLayout(buildSheetPayload())
+        setOmrConfig(cfg)
+        setBanner({
+          tone: 'success',
+          text: `Loaded custom OMR layout (${cfg.layout.config.questionCount} questions, options: ${cfg.layout.config.optionLabels.join('/')}). Ready to scan sheets.`,
+        })
+      } else {
+        const trimmed = assessmentId.trim()
+        if (!OBJECT_ID_REGEX.test(trimmed)) {
+          setBanner({
+            tone: 'danger',
+            text: 'Select a saved assessment from the list or paste a valid 24-character Assessment ID.',
+          })
+          return
+        }
+        const cfg = await fetchOmrConfig(trimmed)
+        setOmrConfig(cfg)
+        setQuestionCount(cfg.layout.config.questionCount)
+        setOptionType(cfg.layout.config.optionType || 'ABCD')
+        setBanner({
+          tone: 'success',
+          text: `Loaded assessment OMR layout (${cfg.layout.config.questionCount} objective questions, Sets: ${Object.keys(cfg.sets || {}).join(', ')}).`,
+        })
+      }
     } catch (err) {
-      const norm = normalizeApiError(err, 'Could not load OMR config for assessment.')
+      const norm = normalizeApiError(err, 'Could not load OMR config.')
       setBanner({ tone: 'danger', text: norm.message })
     } finally {
       setLoading(false)
@@ -77,22 +142,37 @@ export default function OmrStudioPage() {
   }
 
   const handleDownloadOmrPdf = async () => {
-    if (!assessmentId.trim()) return
     setLoading(true)
     setBanner(null)
     try {
-      const blob = await downloadOmrPdf(assessmentId.trim(), {
-        setCode,
-        schoolName,
-        rollDigits: 6,
-      })
-      triggerBlobDownload(blob, `OMR-${assessmentId.trim()}-Set-${setCode}.pdf`)
-      const cfg = await fetchOmrConfig(assessmentId.trim())
-      setOmrConfig(cfg)
-      setBanner({
-        tone: 'success',
-        text: `Downloaded A4 OMR sheet for Set ${setCode}. Print at 100% scale (no Fit to Page).`,
-      })
+      const payload = buildSheetPayload()
+      if (generatorMode === 'custom') {
+        const blob = await downloadCustomOmrPdf(payload)
+        triggerBlobDownload(blob, `OMR-Custom-${payload.questionCount}Q-${payload.optionType}-Set-${setCode}.pdf`)
+        const cfg = await fetchCustomOmrLayout(payload)
+        setOmrConfig(cfg)
+        setBanner({
+          tone: 'success',
+          text: `Downloaded custom A4 OMR sheet (${payload.questionCount} questions, ${payload.optionType}, Set ${setCode}). Print at 100% scale (no Fit to Page).`,
+        })
+      } else {
+        const trimmed = assessmentId.trim()
+        if (!OBJECT_ID_REGEX.test(trimmed)) {
+          setBanner({
+            tone: 'danger',
+            text: 'Select a saved assessment or switch to "Custom OMR Sheet" mode to generate without an Assessment ID.',
+          })
+          return
+        }
+        const blob = await downloadOmrPdf(trimmed, payload)
+        triggerBlobDownload(blob, `OMR-${trimmed}-Set-${setCode}.pdf`)
+        const cfg = await fetchOmrConfig(trimmed)
+        setOmrConfig(cfg)
+        setBanner({
+          tone: 'success',
+          text: `Downloaded A4 OMR sheet for Set ${setCode}. Print at 100% scale (no Fit to Page).`,
+        })
+      }
     } catch (err) {
       const norm = normalizeApiError(err, 'OMR PDF generation failed.')
       setBanner({ tone: 'danger', text: norm.message })
@@ -102,11 +182,15 @@ export default function OmrStudioPage() {
   }
 
   const handleDownloadKeyPdf = async () => {
-    if (!assessmentId.trim()) return
+    const trimmed = assessmentId.trim()
+    if (!OBJECT_ID_REGEX.test(trimmed)) {
+      setBanner({ tone: 'danger', text: 'Select a saved assessment to download its Answer Key PDF.' })
+      return
+    }
     setLoading(true)
     try {
-      const blob = await downloadOmrAnswerKeyPdf(assessmentId.trim(), setCode)
-      triggerBlobDownload(blob, `OMR-AnswerKey-${assessmentId.trim()}-Set-${setCode}.pdf`)
+      const blob = await downloadOmrAnswerKeyPdf(trimmed, setCode)
+      triggerBlobDownload(blob, `OMR-AnswerKey-${trimmed}-Set-${setCode}.pdf`)
     } catch (err) {
       const norm = normalizeApiError(err, 'Answer Key PDF download failed.')
       setBanner({ tone: 'danger', text: norm.message })
@@ -266,16 +350,172 @@ export default function OmrStudioPage() {
             </div>
           </CardHeader>
           <CardBody>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+              <Button
+                size="sm"
+                variant={generatorMode === 'custom' ? 'primary' : 'secondary'}
+                onClick={() => setGeneratorMode('custom')}
+              >
+                Custom OMR Sheet
+              </Button>
+              <Button
+                size="sm"
+                variant={generatorMode === 'assessment' ? 'primary' : 'secondary'}
+                onClick={() => setGeneratorMode('assessment')}
+              >
+                From Saved Assessment ({savedAssessments.length})
+              </Button>
+            </div>
+
+            {generatorMode === 'assessment' && (
+              <div className="omr-form-row">
+                <div className="omr-field">
+                  <label htmlFor="omr-assessment-select">Saved Assessment</label>
+                  <select
+                    id="omr-assessment-select"
+                    value={assessmentId}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setAssessmentId(val)
+                      const found = savedAssessments.find((item) => item.id === val)
+                      if (found) {
+                        if (found.subject) setSubjectName(found.subject)
+                        if (found.totalMarks) setTotalMarks(String(found.totalMarks))
+                        if (found.objectiveCount > 0) setQuestionCount(Math.min(60, found.objectiveCount))
+                      }
+                    }}
+                  >
+                    <option value="">-- Select a saved assessment --</option>
+                    {savedAssessments.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.title} ({item.objectiveCount} obj Qs)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="omr-field">
+                  <label htmlFor="omr-assessment-id">Or Paste Assessment ID</label>
+                  <input
+                    id="omr-assessment-id"
+                    type="text"
+                    placeholder="24-char ObjectId"
+                    value={assessmentId}
+                    onChange={(e) => setAssessmentId(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="omr-form-row">
               <div className="omr-field">
-                <label htmlFor="omr-assessment-id">Assessment ID</label>
+                <label htmlFor="omr-school">School Name</label>
                 <input
-                  id="omr-assessment-id"
+                  id="omr-school"
                   type="text"
-                  placeholder="Paste Assessment ObjectId..."
-                  value={assessmentId}
-                  onChange={(e) => setAssessmentId(e.target.value)}
+                  value={schoolName}
+                  onChange={(e) => setSchoolName(e.target.value)}
                 />
+              </div>
+              <div className="omr-field">
+                <label htmlFor="omr-subject">Subject Name</label>
+                <input
+                  id="omr-subject"
+                  type="text"
+                  value={subjectName}
+                  onChange={(e) => setSubjectName(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="omr-form-row">
+              <div className="omr-field">
+                <label htmlFor="omr-class-sec">Class &amp; Section</label>
+                <input
+                  id="omr-class-sec"
+                  type="text"
+                  placeholder="e.g. Class X - A"
+                  value={classSection}
+                  onChange={(e) => setClassSection(e.target.value)}
+                />
+              </div>
+              <div className="omr-field">
+                <label htmlFor="omr-assessment-no">Assessment Number</label>
+                <input
+                  id="omr-assessment-no"
+                  type="text"
+                  placeholder="e.g. UT-01 / PB-02"
+                  value={assessmentNumber}
+                  onChange={(e) => setAssessmentNumber(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="omr-form-row">
+              <div className="omr-field">
+                <label htmlFor="omr-total-marks">Total Marks</label>
+                <input
+                  id="omr-total-marks"
+                  type="number"
+                  min={0}
+                  max={500}
+                  placeholder="e.g. 20"
+                  value={totalMarks}
+                  onChange={(e) => setTotalMarks(e.target.value)}
+                />
+              </div>
+              <div className="omr-field">
+                <label htmlFor="omr-date">Date</label>
+                <input
+                  id="omr-date"
+                  type="date"
+                  value={examDate}
+                  onChange={(e) => setExamDate(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="omr-form-row">
+              <div className="omr-field">
+                <label htmlFor="omr-qcount">Number of Questions (1–60)</label>
+                <input
+                  id="omr-qcount"
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={questionCount}
+                  onChange={(e) => setQuestionCount(Number(e.target.value))}
+                />
+              </div>
+              <div className="omr-field">
+                <label htmlFor="omr-option-type">Options Type</label>
+                <select
+                  id="omr-option-type"
+                  value={optionType}
+                  onChange={(e) => setOptionType(e.target.value)}
+                >
+                  {OPTION_TYPE_CHOICES.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="omr-form-row">
+              <div className="omr-field">
+                <label htmlFor="omr-roll-digits">Roll Number Digits</label>
+                <select
+                  id="omr-roll-digits"
+                  value={rollDigits}
+                  onChange={(e) => setRollDigits(Number(e.target.value))}
+                >
+                  <option value={4}>4 Digits</option>
+                  <option value={5}>5 Digits</option>
+                  <option value={6}>6 Digits</option>
+                  <option value={7}>7 Digits</option>
+                  <option value={8}>8 Digits</option>
+                </select>
               </div>
               <div className="omr-field">
                 <label htmlFor="omr-set-code">Set Code</label>
@@ -292,16 +532,6 @@ export default function OmrStudioPage() {
               </div>
             </div>
 
-            <div className="omr-field">
-              <label htmlFor="omr-school">School / Exam Header</label>
-              <input
-                id="omr-school"
-                type="text"
-                value={schoolName}
-                onChange={(e) => setSchoolName(e.target.value)}
-              />
-            </div>
-
             <div className="omr-actions">
               <Button variant="secondary" onClick={handleLoadConfig} loading={loading}>
                 Load Layout
@@ -309,19 +539,21 @@ export default function OmrStudioPage() {
               <Button
                 onClick={handleDownloadOmrPdf}
                 loading={loading}
-                disabled={!assessmentId.trim()}
+                disabled={generatorMode === 'assessment' && !assessmentId.trim()}
                 icon={<Printer size={15} />}
               >
                 Download OMR PDF
               </Button>
-              <Button
-                variant="secondary"
-                onClick={handleDownloadKeyPdf}
-                disabled={!assessmentId.trim()}
-                icon={<Download size={15} />}
-              >
-                Answer Key PDF
-              </Button>
+              {generatorMode === 'assessment' && (
+                <Button
+                  variant="secondary"
+                  onClick={handleDownloadKeyPdf}
+                  disabled={!assessmentId.trim()}
+                  icon={<Download size={15} />}
+                >
+                  Answer Key PDF
+                </Button>
+              )}
             </div>
           </CardBody>
         </Card>
@@ -532,7 +764,7 @@ export default function OmrStudioPage() {
                           </Badge>
                         </div>
                         <div className="omr-fix-pills">
-                          {['A', 'B', 'C', 'D'].map((opt) => (
+                          {(omrConfig?.layout?.config?.optionLabels || ['A', 'B', 'C', 'D']).map((opt) => (
                             <button
                               key={opt}
                               type="button"

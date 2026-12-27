@@ -80,9 +80,14 @@ export function buildOmrSetMappings(assessmentId, objectiveQuestions, setCodes =
  * Generates a print-ready, high-contrast black-and-white A4 OMR PDF from the layout JSON.
  */
 export async function generateOmrPdfBuffer({
-  assessmentId,
-  title,
+  assessmentId = "CUSTOM",
+  title = "OMR ANSWER SHEET",
   schoolName = "KakshaAI Examination",
+  subjectName = "Mathematics",
+  classSection = "",
+  assessmentNumber = "",
+  totalMarks = "",
+  examDate = "",
   layout,
   setCode = "A",
 }) {
@@ -111,7 +116,7 @@ export async function generateOmrPdfBuffer({
     });
   }
 
-  // 2. Header region (school/exam title + Name & Date boxes)
+  // 2. Header region (School Name, Subject, Assessment No., Total Marks, Date, Student Name, Class & Section, Roll No.)
   const h = layout.headerRegion;
   page.drawRectangle({
     x: mm(h.x),
@@ -122,56 +127,83 @@ export async function generateOmrPdfBuffer({
     borderWidth: 1,
   });
 
-  page.drawText(String(schoolName).slice(0, 56).toUpperCase(), {
-    x: mm(h.x + 3),
-    y: pdfY(h.y + 6),
-    size: 10,
+  // Top bar: School Name + Set Code badge
+  page.drawText(String(schoolName || "KAKSHAAI EXAMINATION").slice(0, 48).toUpperCase(), {
+    x: mm(h.x + 2.5),
+    y: pdfY(h.y + 5.2),
+    size: 9.5,
     font: fontBold,
     color: black,
   });
-  page.drawText(`${String(title || "OMR ANSWER SHEET").slice(0, 62)}  |  SET ${setCode}`, {
-    x: mm(h.x + 3),
-    y: pdfY(h.y + 12),
+  page.drawText(`SET ${setCode}`, {
+    x: mm(h.x + h.width - 16),
+    y: pdfY(h.y + 5.2),
     size: 8.5,
-    font: fontRegular,
+    font: fontBold,
+    color: black,
+  });
+  page.drawLine({
+    start: { x: mm(h.x), y: pdfY(h.y + 7.2) },
+    end: { x: mm(h.x + h.width), y: pdfY(h.y + 7.2) },
+    thickness: 0.7,
     color: black,
   });
 
-  // Name & Date boxes
-  page.drawText("Name:", {
-    x: mm(h.x + 3),
-    y: pdfY(h.y + 21),
-    size: 8,
-    font: fontBold,
-    color: black,
-  });
-  page.drawRectangle({
-    x: mm(h.x + 15),
-    y: pdfY(h.y + 23),
-    width: mm(74),
-    height: mm(6),
-    borderColor: black,
-    borderWidth: 0.7,
-  });
-  page.drawText("Date:", {
-    x: mm(h.x + 92),
-    y: pdfY(h.y + 21),
-    size: 8,
-    font: fontBold,
-    color: black,
-  });
-  page.drawRectangle({
-    x: mm(h.x + 102),
-    y: pdfY(h.y + 23),
-    width: mm(27),
-    height: mm(6),
-    borderColor: black,
-    borderWidth: 0.7,
-  });
-  page.drawText("Use a black/blue pen, fill the bubble completely. Print at 100% scale.", {
-    x: mm(h.x + 3),
-    y: pdfY(h.y + 29.5),
-    size: 7.2,
+  // Helper to draw a labelled column box inside the header
+  const drawHeaderCell = (cx, cy, cw, ch, label, value = "") => {
+    page.drawRectangle({
+      x: mm(cx),
+      y: pdfY(cy + ch),
+      width: mm(cw),
+      height: mm(ch),
+      borderColor: black,
+      borderWidth: 0.55,
+    });
+    page.drawText(label, {
+      x: mm(cx + 1.5),
+      y: pdfY(cy + 3.0),
+      size: 6,
+      font: fontBold,
+      color: black,
+    });
+    if (String(value).trim()) {
+      page.drawText(String(value).trim().slice(0, 26), {
+        x: mm(cx + 1.5),
+        y: pdfY(cy + ch - 1.6),
+        size: 7.5,
+        font: fontRegular,
+        color: black,
+      });
+    }
+  };
+
+  // Row 1 (y: h.y + 7.2 .. h.y + 18.2): Subject | Assessment No. | Total Marks | Date
+  const row1Y = h.y + 7.2;
+  const row1H = 10.5;
+  drawHeaderCell(h.x, row1Y, 46, row1H, "SUBJECT", subjectName || title);
+  drawHeaderCell(h.x + 46, row1Y, 32, row1H, "ASSESSMENT NO.", assessmentNumber);
+  drawHeaderCell(
+    h.x + 78,
+    row1Y,
+    24,
+    row1H,
+    "TOTAL MARKS",
+    totalMarks !== "" && totalMarks !== null && totalMarks !== undefined ? String(totalMarks) : "",
+  );
+  drawHeaderCell(h.x + 102, row1Y, 30, row1H, "DATE", examDate);
+
+  // Row 2 (y: h.y + 17.7 .. h.y + 28.7): Student Name | Class & Section | Roll Number
+  const row2Y = row1Y + row1H;
+  const row2H = 11.0;
+  drawHeaderCell(h.x, row2Y, 64, row2H, "STUDENT NAME");
+  drawHeaderCell(h.x + 64, row2Y, 34, row2H, "CLASS & SECTION", classSection);
+  drawHeaderCell(h.x + 98, row2Y, 34, row2H, "ROLL NUMBER");
+
+  // Bottom instruction strip inside header
+  page.drawText("Use a black/blue pen, fill the bubble completely. Print at 100% scale (no Fit to Page).", {
+    x: mm(h.x + 2.5),
+    y: pdfY(h.y + h.height - 1.6),
+    size: 6.8,
     font: fontRegular,
     color: black,
   });
