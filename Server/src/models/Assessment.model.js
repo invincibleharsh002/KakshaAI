@@ -80,6 +80,14 @@ const assessmentSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+    omrLayout: {
+      type: mongoose.Schema.Types.Mixed,
+      default: undefined,
+    },
+    omrSets: {
+      type: mongoose.Schema.Types.Mixed,
+      default: undefined,
+    },
     createdAt: {
       type: Date,
       default: Date.now,
