@@ -18,6 +18,7 @@ import {
   CardHeader,
 } from '../../components/common'
 import MathText from '../../components/common/MathText.jsx'
+import FigureRenderer from './FigureRenderer.jsx'
 import {
   approveBankQuestion,
   fetchBankQuestions,
@@ -25,7 +26,83 @@ import {
 } from './preboardApi.js'
 import './PreboardPaper.css'
 
-const CHAPTER_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+const CBSE_CHAPTERS = [
+  { no: 1, name: 'Real Numbers' },
+  { no: 2, name: 'Polynomials' },
+  { no: 3, name: 'Pair of Linear Equations in Two Variables' },
+  { no: 4, name: 'Quadratic Equations' },
+  { no: 5, name: 'Arithmetic Progressions' },
+  { no: 6, name: 'Triangles' },
+  { no: 7, name: 'Coordinate Geometry' },
+  { no: 8, name: 'Introduction to Trigonometry' },
+  { no: 9, name: 'Some Applications of Trigonometry' },
+  { no: 10, name: 'Circles' },
+  { no: 11, name: 'Areas Related to Circles' },
+  { no: 12, name: 'Surface Areas and Volumes' },
+  { no: 13, name: 'Statistics' },
+  { no: 14, name: 'Probability' },
+]
+
+const CHAPTER_NAME_MAP = Object.fromEntries(CBSE_CHAPTERS.map((c) => [c.no, c.name]))
+
+const BLOOM_MIX_OPTIONS = [
+  { value: 'auto', label: 'Auto (CBSE Default Mix)' },
+  { value: 'foundation', label: 'Foundation (Remember + Understand)' },
+  { value: 'application', label: 'Application Focus (Understand + Apply)' },
+  { value: 'competency', label: 'Competency / HOTS (Apply + Analyze + Evaluate)' },
+  { value: 'analytical', label: 'Analytical (Analyze + Evaluate)' },
+  { value: 'balanced', label: 'Balanced Spread (All 4 Core Levels)' },
+]
+
+function buildBloomMixFromPreset(preset, count) {
+  const n = Math.max(1, Number(count) || 1)
+  if (!preset || preset === 'auto') return undefined
+
+  const weightsByPreset = {
+    foundation: [
+      ['Remember', 0.5],
+      ['Understand', 0.5],
+    ],
+    application: [
+      ['Understand', 0.35],
+      ['Apply', 0.65],
+    ],
+    competency: [
+      ['Apply', 0.45],
+      ['Analyze', 0.35],
+      ['Evaluate', 0.2],
+    ],
+    analytical: [
+      ['Analyze', 0.6],
+      ['Evaluate', 0.4],
+    ],
+    balanced: [
+      ['Remember', 0.2],
+      ['Understand', 0.25],
+      ['Apply', 0.35],
+      ['Analyze', 0.2],
+    ],
+  }
+
+  const weights = weightsByPreset[preset]
+  if (!weights) return undefined
+
+  const mix = {}
+  let assigned = 0
+  weights.forEach(([level, weight], idx) => {
+    const qty = idx === weights.length - 1 ? Math.max(0, n - assigned) : Math.floor(n * weight)
+    if (qty > 0) {
+      mix[level] = qty
+      assigned += qty
+    }
+  })
+
+  // Ensure at least 1 item is assigned for very small section counts
+  if (Object.keys(mix).length === 0) {
+    mix[weights[0][0]] = n
+  }
+  return mix
+}
 
 const DEFAULT_BLUEPRINT = {
   title: 'CBSE Class X Mathematics (Standard) — Pre-Board Examination',
@@ -44,7 +121,7 @@ const DEFAULT_BLUEPRINT = {
       minDistinctChapters: 10,
       maxPerChapter: 2,
       chapters: [],
-      bloomText: '',
+      bloomPreset: 'auto',
     },
     {
       name: 'Section B',
@@ -56,7 +133,7 @@ const DEFAULT_BLUEPRINT = {
       minDistinctChapters: 4,
       maxPerChapter: 2,
       chapters: [],
-      bloomText: '',
+      bloomPreset: 'auto',
     },
     {
       name: 'Section C',
@@ -68,7 +145,7 @@ const DEFAULT_BLUEPRINT = {
       minDistinctChapters: 4,
       maxPerChapter: 2,
       chapters: [],
-      bloomText: '',
+      bloomPreset: 'auto',
     },
     {
       name: 'Section D',
@@ -80,7 +157,7 @@ const DEFAULT_BLUEPRINT = {
       minDistinctChapters: 4,
       maxPerChapter: 2,
       chapters: [],
-      bloomText: '',
+      bloomPreset: 'auto',
     },
     {
       name: 'Section E',
@@ -92,7 +169,7 @@ const DEFAULT_BLUEPRINT = {
       minDistinctChapters: 3,
       maxPerChapter: 1,
       chapters: [],
-      bloomText: '',
+      bloomPreset: 'auto',
     },
   ],
 }
@@ -104,22 +181,6 @@ const QUESTION_TYPE_LABELS = {
   sa: 'SA',
   la: 'LA',
   case: 'Case-Based',
-}
-
-function parseBloomText(text) {
-  const result = {}
-  const parts = String(text || '')
-    .split(',')
-    .map((part) => part.trim())
-    .filter(Boolean)
-  for (const part of parts) {
-    const [levelRaw, countRaw] = part.split(':').map((s) => s.trim())
-    const count = Number(countRaw)
-    if (levelRaw && Number.isInteger(count) && count > 0) {
-      result[levelRaw] = count
-    }
-  }
-  return Object.keys(result).length > 0 ? result : undefined
 }
 
 function PreboardPaperPage() {
@@ -184,9 +245,19 @@ function PreboardPaperPage() {
     )
   }
 
+  const handleChapterDropdownChange = (sectionIndex, rawValue) => {
+    if (rawValue === 'all') {
+      updateSection(sectionIndex, 'chapters', [])
+      return
+    }
+    const chNo = Number(rawValue)
+    if (!Number.isInteger(chNo) || chNo < 1) return
+    toggleSectionChapter(sectionIndex, chNo)
+  }
+
   const resetToDefault = () => {
     setTitle(DEFAULT_BLUEPRINT.title)
-    setSections(DEFAULT_BLUEPRINT.sections.map((s) => ({ ...s, chapters: [] })))
+    setSections(DEFAULT_BLUEPRINT.sections.map((s) => ({ ...s, chapters: [], bloomPreset: 'auto' })))
   }
 
   const handleGenerate = async (event) => {
@@ -200,7 +271,7 @@ function PreboardPaperPage() {
         subject: 'Mathematics (Standard)',
         sections: sections.map((sec) => {
           const chapters = Array.isArray(sec.chapters) ? sec.chapters : []
-          const bloomMix = parseBloomText(sec.bloomText)
+          const bloomMix = buildBloomMixFromPreset(sec.bloomPreset, sec.count)
           return {
             name: sec.name,
             label: sec.label,
@@ -352,41 +423,60 @@ function PreboardPaperPage() {
                     <div className="preboard-advanced-row">
                       <div className="preboard-field">
                         <label>
-                          Chapters filter (optional)
-                          {section.chapters?.length > 0 ? ` — ${section.chapters.length} selected` : ' — All'}
+                          Chapter filter (optional)
+                          {section.chapters?.length > 0 ? ` — ${section.chapters.length} selected` : ' — All chapters'}
                         </label>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
-                          {CHAPTER_NUMBERS.map((chNo) => {
-                            const active = (section.chapters || []).includes(chNo)
+                        <select
+                          value=""
+                          onChange={(e) => handleChapterDropdownChange(index, e.target.value)}
+                        >
+                          <option value="">+ Add / toggle chapter...</option>
+                          <option value="all">All Chapters (Clear filter)</option>
+                          {CBSE_CHAPTERS.map((ch) => {
+                            const selected = (section.chapters || []).includes(ch.no)
                             return (
+                              <option key={ch.no} value={ch.no}>
+                                {selected ? '✓ ' : ''}Ch {ch.no} — {ch.name}
+                              </option>
+                            )
+                          })}
+                        </select>
+                        {section.chapters?.length > 0 && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                            {section.chapters.map((chNo) => (
                               <button
                                 key={chNo}
                                 type="button"
                                 onClick={() => toggleSectionChapter(index, chNo)}
+                                title="Click to remove chapter"
                                 style={{
-                                  padding: '2px 7px',
+                                  padding: '2px 8px',
                                   fontSize: '0.72rem',
                                   borderRadius: 999,
-                                  border: active ? '1px solid var(--accent-primary)' : '1px solid var(--border-strong)',
-                                  background: active ? 'var(--accent-primary)' : 'var(--bg-surface)',
-                                  color: active ? 'var(--ink-on-dark)' : 'var(--ink-secondary)',
+                                  border: '1px solid var(--accent-primary)',
+                                  background: 'var(--accent-primary)',
+                                  color: 'var(--ink-on-dark)',
                                   cursor: 'pointer',
                                 }}
                               >
-                                {chNo}
+                                Ch {chNo}: {CHAPTER_NAME_MAP[chNo]} ×
                               </button>
-                            )
-                          })}
-                        </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       <div className="preboard-field">
-                        <label>Bloom mix (optional)</label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Apply:3, Analyze:2"
-                          value={section.bloomText}
-                          onChange={(e) => updateSection(index, 'bloomText', e.target.value)}
-                        />
+                        <label>Bloom mix</label>
+                        <select
+                          value={section.bloomPreset || 'auto'}
+                          onChange={(e) => updateSection(index, 'bloomPreset', e.target.value)}
+                        >
+                          {BLOOM_MIX_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </div>
                   </div>
@@ -597,12 +687,23 @@ function PreboardPaperPage() {
                                       : q.caseStudy.passage
                                   }
                                 />
+                                {q.caseStudy.figureSpec && (
+                                  <div style={{ margin: '10px 0' }}>
+                                    <FigureRenderer figureSpec={q.caseStudy.figureSpec} />
+                                  </div>
+                                )}
                                 {Array.isArray(q.caseStudy.subParts) && (
                                   <ul className="rendered-options" style={{ marginTop: 6 }}>
                                     {q.caseStudy.subParts.map((part) => (
                                       <li key={part.label}>
                                         <strong>({part.label}) [{part.marks}m] </strong>
                                         <MathText text={part.text} />
+                                        {part.alternative?.text && (
+                                          <div style={{ marginTop: 4, paddingLeft: 10, borderLeft: '2px solid var(--border-strong)' }}>
+                                            <strong>OR </strong>
+                                            <MathText text={part.alternative.text} />
+                                          </div>
+                                        )}
                                       </li>
                                     ))}
                                   </ul>
@@ -610,9 +711,42 @@ function PreboardPaperPage() {
                               </div>
                             )}
 
-                            {!q.caseStudy && (
+                            {!q.caseStudy && q.type === 'assertion_reason' && (q.assertion || q.reason) && (
+                              <div className="rendered-question-text">
+                                <p style={{ margin: '0 0 4px' }}>
+                                  <strong>Assertion (A): </strong>
+                                  <MathText text={q.assertion} />
+                                </p>
+                                <p style={{ margin: 0 }}>
+                                  <strong>Reason (R): </strong>
+                                  <MathText text={q.reason} />
+                                </p>
+                              </div>
+                            )}
+
+                            {!q.caseStudy && !(q.type === 'assertion_reason' && (q.assertion || q.reason)) && (
                               <div className="rendered-question-text">
                                 <MathText text={q.stem || q.text} />
+                              </div>
+                            )}
+
+                            {!q.caseStudy && q.figureSpec && (
+                              <div style={{ margin: '10px 0' }}>
+                                <FigureRenderer figureSpec={q.figureSpec} />
+                              </div>
+                            )}
+
+                            {q.alternative?.stem && (
+                              <div style={{ margin: '8px 0', padding: '8px 10px', borderLeft: '3px solid var(--accent-primary)', background: 'var(--bg-muted)', borderRadius: 6 }}>
+                                <strong>OR</strong>
+                                <div className="rendered-question-text" style={{ marginTop: 4 }}>
+                                  <MathText text={q.alternative.stem} />
+                                </div>
+                                {q.alternative.figureSpec && (
+                                  <div style={{ marginTop: 8 }}>
+                                    <FigureRenderer figureSpec={q.alternative.figureSpec} />
+                                  </div>
+                                )}
                               </div>
                             )}
 

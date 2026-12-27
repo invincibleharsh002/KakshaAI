@@ -158,7 +158,7 @@ async function seed() {
     };
 
     const quality = validateQuestionQuality(candidate);
-    const nextStatus = quality.valid ? "draft" : "invalid";
+    const nextStatus = quality.valid ? "approved" : "invalid";
 
     if (!quality.valid) {
       invalidSeedItems.push({
@@ -199,8 +199,8 @@ async function seed() {
       existing.validationErrors = quality.errors;
       if (!quality.valid) {
         existing.status = "invalid";
-      } else if (existing.status === "invalid") {
-        existing.status = "draft";
+      } else if (existing.status === "invalid" || existing.status === "draft") {
+        existing.status = "approved";
       }
       await existing.save();
       questionsUpdated += 1;

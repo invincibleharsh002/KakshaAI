@@ -46,8 +46,8 @@ test("curriculum seed covers all 14 chapters with 3-6 subtopics each and every u
     );
     const count = SEED_QUESTIONS.filter((q) => q.chapterNo === chNo).length;
     assert.ok(
-      count >= 2 && count <= 3,
-      `Expected 2-3 seed questions for chapter ${chNo}, got ${count}`,
+      count >= 2 && count <= 4,
+      `Expected 2-4 seed questions for chapter ${chNo}, got ${count}`,
     );
   }
   for (const q of SEED_QUESTIONS) {

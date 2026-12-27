@@ -53,9 +53,10 @@ function buildSectionSlots(blueprint) {
         ? new Set(section.chapters.map(Number))
         : null;
 
-    const maxPerChapter =
-      section.maxPerChapter ??
-      (section.type === "case" ? 1 : CBSE_SPREAD_RULES.maxPerChapterInSection);
+    const maxPerChapter = chapterFilter
+      ? Math.max(Number(section.count || 1), section.maxPerChapter ?? CBSE_SPREAD_RULES.maxPerChapterInSection)
+      : (section.maxPerChapter ??
+          (section.type === "case" ? 1 : CBSE_SPREAD_RULES.maxPerChapterInSection));
 
     const typeCountsEntries =
       section.typeCounts && Object.keys(section.typeCounts).length > 0
@@ -210,10 +211,13 @@ export function assemblePreboardFromPool(blueprintInput, approvedQuestions) {
     enforceSpreadRules: blueprintInput.enforceSpreadRules,
   };
 
+  const hasExplicitChapterFilter = (blueprint.sections || []).some(
+    (s) => Array.isArray(s.chapters) && s.chapters.length > 0,
+  );
   const enforceSpread =
     blueprint.enforceSpreadRules !== undefined
       ? Boolean(blueprint.enforceSpreadRules)
-      : isFullCbsePaper(blueprint);
+      : isFullCbsePaper(blueprint) && !hasExplicitChapterFilter;
 
   // Filter strictly to approved questions that pass the quality gate.
   const validPool = (approvedQuestions || []).filter(
