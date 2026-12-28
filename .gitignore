@@ -17,3 +17,14 @@ Server/data/
 Server/data/ncert/
 server/data/ncert/
 uploads/
+*.pdf
+Server/log.txt
+Server/files.txt
+Server/reports/
+reports/
+data/pyqs/
+clean_tree.txt
+jest_results.txt
+*_report_bundle.txt
+*.docx
+*.xlsx
